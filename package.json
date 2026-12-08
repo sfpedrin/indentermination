@@ -1,0 +1,44 @@
+{
+  "name": "biblioteca-de-jogos",
+  "version": "0.1.0",
+  "description": "Biblioteca de jogos do PC",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "private": true,
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Pedro",
+  "build": {
+    "appId": "local.pedro.bibliotecadejogos",
+    "productName": "Biblioteca de Jogos",
+    "directories": {
+      "output": "instalador"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "scanner.js",
+      "icone.png",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icone.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Biblioteca de Jogos",
+      "language": "1046"
+    }
+  }
+}

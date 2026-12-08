@@ -1,0 +1,626 @@
+let dados = { jogos: [], colecoes: [] };
+let filtro = 'todos';        // todos | fav | recentes | oculto | loja:X | col:ID
+let abertoId = null;         // jogo aberto na gaveta
+let focoId = null;           // jogo mostrado na faixa de destaque
+const $ = s => document.querySelector(s);
+
+// ---------- Movimento (animações nativas do Chromium, respeitando "reduzir movimento") ----------
+const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let pedirEntrada = false;   // a vitrine só "entra" no começo e quando você troca de filtro ou estilo
+let ultimoDestaque = null;
+function entrada(g) {
+  if (semMovimento()) return;
+  [...g.querySelectorAll('.jogo')].slice(0, 30).forEach((c, i) => c.animate(
+    [{ opacity: 0, transform: 'translateY(14px) scale(.97)' }, { opacity: 1, transform: 'none' }],
+    { duration: 380, delay: i * 35, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+
+// ---------- Foco do teclado nos painéis laterais ----------
+let voltarFoco = null;
+function prenderFoco(painel) {
+  voltarFoco = document.activeElement;
+  $('#lateral').inert = true; $('main').inert = true;
+  setTimeout(() => painel.querySelector('.g-fechar').focus(), 50);
+}
+function soltarFoco() {
+  $('#lateral').inert = false; $('main').inert = false;
+  if (voltarFoco && voltarFoco.isConnected) voltarFoco.focus();
+  voltarFoco = null;
+}
+
+// ---------- Utilidades ----------
+function matiz(nome) { let h = 0; for (const c of nome) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function sigla(nome) {
+  const p = nome.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean);
+  return (p.length > 1 ? p[0][0] + p[1][0] : (p[0] || '?').slice(0, 2)).toUpperCase();
+}
+function duracao(seg) {
+  if (!seg) return '';
+  const m = Math.floor(seg / 60), h = Math.floor(m / 60);
+  return h ? `${h} h ${m % 60} min` : `${Math.max(m, 1)} min`;
+}
+function quando(ts) {
+  if (!ts) return '';
+  const dias = Math.floor((Date.now() - ts) / 86400000);
+  return dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+const tempoDe = j => Math.max(j.segundos || 0, j.segundosSteam || 0);
+const ultimaDe = j => Math.max(j.ultimaVez || 0, j.ultimaSteam || 0);
+function infoJogo(j) {
+  const partes = [];
+  partes.push(tempoDe(j) ? `${duracao(tempoDe(j))} jogados` : 'Ainda não jogou');
+  if (ultimaDe(j)) partes.push(`última vez ${quando(ultimaDe(j))}`);
+  return partes.join(', ');
+}
+const url = f => 'file:///' + encodeURI(f.replace(/\\/g, '/')).replace(/#/g, '%23');
+const achar = id => dados.jogos.find(j => j.id === id);
+function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
+
+// ---------- Filtro e ordem ----------
+function lista() {
+  const q = $('#busca').value.trim().toLowerCase();
+  let r = dados.jogos.filter(j => {
+    if (filtro === 'oculto') return j.oculto;
+    if (j.oculto) return false;
+    if (filtro === 'fav') return j.favorito;
+    if (filtro === 'recentes') return ultimaDe(j);
+    if (filtro.startsWith('loja:')) return j.loja === filtro.slice(5);
+    if (filtro.startsWith('col:')) return (j.colecoes || []).includes(filtro.slice(4));
+    return true;
+  });
+  if (q) r = r.filter(j => j.nome.toLowerCase().includes(q) || (j.etiquetas || []).some(t => t.toLowerCase().includes(q)));
+  const ordem = filtro === 'recentes' && $('#ordem').value === 'nome' ? 'recente' : $('#ordem').value;
+  if (ordem === 'tempo') r.sort((a, b) => tempoDe(b) - tempoDe(a));
+  else if (ordem === 'recente') r.sort((a, b) => ultimaDe(b) - ultimaDe(a));
+  return r;
+}
+
+// ---------- Menu lateral ----------
+function itemMenu(id, rotulo, n, apagavel) {
+  const b = el('button', 'item' + (filtro === id ? ' ativo' : ''));
+  b.dataset.filtro = id;
+  b.append(el('span', '', rotulo));
+  const dir = el('span', '', String(n));
+  if (apagavel) {
+    const x = el('span', 'apagar', '×');
+    x.title = 'Apagar coleção';
+    x.dataset.apagar = id.slice(4);
+    b.append(x);
+  }
+  b.append(dir);
+  return b;
+}
+function desenharMenu() {
+  const visiveis = dados.jogos.filter(j => !j.oculto);
+  const m = $('#menu');
+  m.replaceChildren();
+  m.append(itemMenu('todos', 'Todos os jogos', visiveis.length));
+  m.append(itemMenu('fav', 'Favoritos', visiveis.filter(j => j.favorito).length));
+  m.append(itemMenu('recentes', 'Jogados há pouco', visiveis.filter(ultimaDe).length));
+
+  m.append(el('div', 'sec', 'Lojas'));
+  const por = {};
+  for (const j of visiveis) por[j.loja] = (por[j.loja] || 0) + 1;
+  for (const [loja, n] of Object.entries(por)) m.append(itemMenu('loja:' + loja, loja, n));
+
+  m.append(el('div', 'sec', 'Coleções'));
+  for (const c of dados.colecoes) m.append(itemMenu('col:' + c.id, c.nome, visiveis.filter(j => (j.colecoes || []).includes(c.id)).length, true));
+  const inp = el('input', 'nova-col');
+  inp.id = 'nova-col'; inp.placeholder = 'Nova coleção e Enter'; inp.maxLength = 40;
+  m.append(inp);
+
+  const ocultos = dados.jogos.filter(j => j.oculto).length;
+  if (ocultos) { m.append(el('div', 'sec', 'Outros')); m.append(itemMenu('oculto', 'Ocultos', ocultos)); }
+}
+
+// ---------- Destaque ----------
+function desenharDestaque() {
+  const l = lista();
+  let j = achar(focoId);
+  if (!j || !l.includes(j)) j = [...l].sort((a, b) => ultimaDe(b) - ultimaDe(a))[0];
+  const d = $('#destaque');
+  if (!j) { d.classList.remove('com-hero'); d.style.backgroundImage = ''; d.style.setProperty('--matiz', 225); $('#d-nome').textContent = 'Nenhum jogo aqui'; $('#d-loja').textContent = ''; $('#d-info').textContent = ''; $('#d-sigla').textContent = ''; $('#d-jogar').hidden = true; $('#d-detalhes').hidden = true; return; }
+  $('#d-jogar').hidden = false; $('#d-detalhes').hidden = false;
+  if (ultimoDestaque !== j.id && !semMovimento()) $('.d-texto').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+  ultimoDestaque = j.id;
+  d.dataset.id = j.id;
+  d.style.setProperty('--matiz', matiz(j.nome));
+  $('#d-loja').textContent = j.loja;
+  $('#d-nome').textContent = j.nome;
+  $('#d-info').textContent = infoJogo(j);
+  $('#d-sigla').textContent = sigla(j.nome);
+  const arte = visual().faixa !== 'lisa';
+  d.classList.toggle('sem-arte', !arte);
+  d.classList.toggle('com-hero', !!j.hero && arte);
+  d.style.backgroundImage = j.hero && arte ? `url("${url(j.hero)}")` : '';
+}
+
+// ---------- Vitrine ----------
+function criarCard(j) {
+  const c = el('div', 'jogo');
+  c.tabIndex = 0;
+  c.dataset.id = j.id;
+  c.style.setProperty('--h', matiz(j.nome));
+  const p = el('div', 'poster' + (j.capa ? ' com-capa' : ''));
+  if (j.capa) p.style.backgroundImage = `url("${url(j.capa)}")`;
+  p.append(el('span', 'chip', j.loja), el('b', '', sigla(j.nome)));
+  if (j.favorito) p.append(el('span', 'estrela', '★'));
+  c.append(p, el('div', 'nome', j.nome), el('div', 'loja-lista', j.loja));
+  if (tempoDe(j)) c.append(el('div', 'tempo', duracao(tempoDe(j))));
+  return c;
+}
+function prateleira(titulo, jogos) {
+  const s = el('section', 'prateleira');
+  s.append(el('h3', '', titulo));
+  const fila = el('div', 'fila');
+  for (const j of jogos) fila.append(criarCard(j));
+  s.append(fila);
+  return s;
+}
+function desenharGrade() {
+  const l = lista();
+  const g = $('#grade');
+  const modo = visual().layout;
+  g.className = modo === 'lista' ? 'lista' : modo === 'prateleiras' ? 'prateleiras' : '';
+  g.replaceChildren();
+  if (modo === 'prateleiras' && l.length) {
+    const rec = l.filter(ultimaDe).sort((a, b) => ultimaDe(b) - ultimaDe(a)).slice(0, 12);
+    const fav = l.filter(j => j.favorito);
+    if (rec.length) g.append(prateleira('Continuar jogando', rec));
+    if (fav.length) g.append(prateleira('Favoritos', fav));
+    const lojas = [...new Set(l.map(j => j.loja))];
+    for (const loja of lojas) g.append(prateleira(loja, l.filter(j => j.loja === loja)));
+  } else {
+    for (const j of l) g.append(criarCard(j));
+  }
+  if (pedirEntrada) { pedirEntrada = false; entrada(g); }
+  const v = $('#vazio');
+  v.hidden = l.length > 0;
+  if (!l.length) {
+    v.textContent = dados.jogos.length === 0 ? 'Nenhum jogo encontrado ainda. Use "Procurar jogos de novo" ou "Adicionar jogo".'
+      : filtro === 'fav' ? 'Você ainda não favoritou nenhum jogo. Abra um jogo e clique em Favoritar.'
+      : filtro === 'recentes' ? 'Os jogos que você abrir por aqui aparecem nesta lista.'
+      : 'Nenhum jogo combina com esse filtro ou busca.';
+  }
+  $('#contagem').textContent = `${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}`;
+}
+
+function desenharTudo() { desenharMenu(); desenharDestaque(); desenharGrade(); if (abertoId) desenharGaveta(); }
+
+// ---------- Gaveta ----------
+function chip(texto, on, dados_) {
+  const b = el('button', 'chip-e' + (on ? ' on' : ''), texto);
+  Object.assign(b.dataset, dados_ || {});
+  return b;
+}
+function desenharGaveta() {
+  const j = achar(abertoId);
+  if (!j) return fecharGaveta();
+  $('#gaveta').style.setProperty('--h', matiz(j.nome));
+  const gc = $('#g-capa');
+  gc.dataset.sigla = sigla(j.nome);
+  const img = j.hero || j.capa;
+  gc.classList.toggle('com-img', !!img);
+  gc.style.backgroundImage = img ? `url("${url(img)}")` : '';
+  $('#g-desc').textContent = j.descricao || '';
+  $('#g-desc').hidden = !j.descricao;
+  $('#g-meta').textContent = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
+  $('#g-nome').textContent = j.nome;
+  $('#g-sub').textContent = `${j.loja}. ${infoJogo(j)}.`;
+  $('#g-fav').textContent = j.favorito ? '★ Favorito' : 'Favoritar';
+  $('#g-pasta').hidden = !j.pasta;
+  $('#g-jogar').textContent = j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
+
+  const et = $('#g-etiquetas'); et.replaceChildren();
+  const tags = j.etiquetas || [];
+  if (!tags.length) et.append(el('span', 'sem', 'Nenhuma ainda. Exemplos: Terminar, Co-op.'));
+  for (const t of tags) { const b = chip(t + ' ×', false, { tag: t }); et.append(b); }
+
+  const co = $('#g-colecoes'); co.replaceChildren();
+  if (!dados.colecoes.length) co.append(el('span', 'sem', 'Crie uma coleção no menu da esquerda.'));
+  for (const c of dados.colecoes) co.append(chip(c.nome, (j.colecoes || []).includes(c.id), { col: c.id }));
+
+  const nota = $('#g-nota');
+  if (document.activeElement !== nota) nota.value = j.nota || '';
+  $('#g-remover').hidden = !j.manual;
+  $('#g-ocultar').textContent = j.oculto ? 'Voltar a mostrar este jogo' : 'Esconder este jogo da biblioteca';
+}
+function abrirGaveta(id) {
+  abertoId = id;
+  desenharGaveta();
+  $('#veu').hidden = false;
+  requestAnimationFrame(() => { $('#veu').classList.add('aberto'); $('#gaveta').classList.add('aberta'); });
+  $('#gaveta').setAttribute('aria-hidden', 'false');
+  prenderFoco($('#gaveta'));
+}
+function fecharGaveta() {
+  const estavaAberto = abertoId || $('#aparencia').classList.contains('aberta');
+  abertoId = null;
+  if (estavaAberto) soltarFoco();
+  $('#aparencia').classList.remove('aberta');
+  $('#aparencia').setAttribute('aria-hidden', 'true');
+  $('#veu').classList.remove('aberto');
+  $('#gaveta').classList.remove('aberta');
+  $('#gaveta').setAttribute('aria-hidden', 'true');
+  setTimeout(() => { if (!abertoId) $('#veu').hidden = true; }, 260);
+}
+
+// ---------- Ações ----------
+async function salvarJogo(id, patch) {
+  dados = await window.api.salvarJogo(id, patch);
+  desenharTudo();
+}
+
+document.addEventListener('click', async e => {
+  const apagar = e.target.closest('[data-apagar]');
+  if (apagar) {
+    e.stopPropagation();
+    const c = dados.colecoes.find(x => x.id === apagar.dataset.apagar);
+    if (c && confirm(`Apagar a coleção "${c.nome}"? Os jogos continuam na biblioteca.`)) {
+      dados = await window.api.salvarColecoes(dados.colecoes.filter(x => x.id !== c.id));
+      if (filtro === 'col:' + c.id) filtro = 'todos';
+      desenharTudo();
+    }
+    return;
+  }
+  const item = e.target.closest('.item');
+  if (item) { filtro = item.dataset.filtro; pedirEntrada = true; desenharTudo(); return; }
+  const jogo = e.target.closest('.jogo');
+  if (jogo) { abrirGaveta(jogo.dataset.id); return; }
+
+  const g = e.target.closest('#gaveta');
+  if (g && abertoId) {
+    const j = achar(abertoId);
+    const tag = e.target.closest('[data-tag]');
+    const col = e.target.closest('[data-col]');
+    if (tag) return salvarJogo(j.id, { etiquetas: (j.etiquetas || []).filter(t => t !== tag.dataset.tag) });
+    if (col) {
+      const s = new Set(j.colecoes || []);
+      s.has(col.dataset.col) ? s.delete(col.dataset.col) : s.add(col.dataset.col);
+      return salvarJogo(j.id, { colecoes: [...s] });
+    }
+    if (e.target.closest('#g-jogar')) dados = await window.api.jogar(j.id);
+    else if (e.target.closest('#g-capa-btn')) { dados = await window.api.capaPropria(j.id); desenharTudo(); }
+    else if (e.target.closest('#g-pasta')) window.api.abrirPasta(j.id);
+    else if (e.target.closest('#g-fav')) return salvarJogo(j.id, { favorito: !j.favorito });
+    else if (e.target.closest('#g-remover')) { if (confirm(`Remover "${j.nome}" da biblioteca? O programa em si não é apagado do PC.`)) { dados = await window.api.removerJogo(j.id); fecharGaveta(); desenharTudo(); } return; }
+    else if (e.target.closest('#g-ocultar')) { await salvarJogo(j.id, { oculto: !j.oculto }); return fecharGaveta(); }
+    else if (e.target.closest('#g-fechar')) fecharGaveta();
+    return;
+  }
+  if (e.target.id === 'veu') fecharGaveta();
+});
+
+$('#d-jogar').addEventListener('click', async () => { const id = $('#destaque').dataset.id; if (id) dados = await window.api.jogar(id); desenharTudo(); });
+$('#d-detalhes').addEventListener('click', () => { const id = $('#destaque').dataset.id; if (id) abrirGaveta(id); });
+$('#adicionar').addEventListener('click', async () => { dados = await window.api.adicionar(); desenharTudo(); });
+$('#atualizar').addEventListener('click', carregar);
+$('#busca').addEventListener('input', desenharTudo);
+$('#ordem').addEventListener('change', desenharTudo);
+document.addEventListener('keydown', e => {
+  const jogo = e.target.closest && e.target.closest('.jogo');
+  if (jogo && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirGaveta(jogo.dataset.id); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (abertoId || $('#aparencia').classList.contains('aberta'))) fecharGaveta(); });
+
+// Passar o mouse sobre um pôster troca a faixa de destaque.
+$('#grade').addEventListener('mouseover', e => {
+  const jogo = e.target.closest('.jogo');
+  if (jogo && jogo.dataset.id !== focoId) { focoId = jogo.dataset.id; desenharDestaque(); }
+});
+
+// Nova coleção
+document.addEventListener('keydown', async e => {
+  if (e.target.id === 'nova-col' && e.key === 'Enter') {
+    const nome = e.target.value.trim();
+    if (!nome) return;
+    dados = await window.api.salvarColecoes([...dados.colecoes, { id: 'c' + Date.now().toString(36), nome }]);
+    desenharTudo();
+  }
+  if (e.target.id === 'g-nova-etiqueta' && e.key === 'Enter') {
+    const t = e.target.value.trim();
+    const j = achar(abertoId);
+    if (!t || !j) return;
+    e.target.value = '';
+    if (!(j.etiquetas || []).includes(t)) await salvarJogo(j.id, { etiquetas: [...(j.etiquetas || []), t] });
+  }
+});
+
+// Anotações salvam sozinhas, pouco depois de parar de digitar.
+let tNota;
+$('#g-nota').addEventListener('input', e => {
+  clearTimeout(tNota);
+  const id = abertoId, v = e.target.value;
+  tNota = setTimeout(() => { if (id) window.api.salvarJogo(id, { nota: v }).then(d => { dados = d; }); }, 500);
+});
+
+// Tempo jogado atualizado pelo programa enquanto o jogo está aberto.
+// ---------- Controle (Gamepad) ----------
+// Setas / analógico esquerdo: mover. A: abrir. B: voltar. X: jogar. Y: favoritar. LB/RB: trocar filtro.
+const pad = { ativo: false, estado: {}, ultimo: {} };
+function escopo() {
+  const dlg = document.querySelector('dialog[open]');
+  if (dlg) return dlg;
+  if ($('#gaveta').classList.contains('aberta')) return $('#gaveta');
+  if ($('#aparencia').classList.contains('aberta')) return $('#aparencia');
+  return document.body;
+}
+function focaveis() {
+  const sel = '.jogo,.item,button:not([hidden]),select,input[type=checkbox],input[type=range],input[type=search],textarea';
+  return [...escopo().querySelectorAll(sel)].filter(e => !e.disabled && !e.closest('[inert]') && !e.closest('[hidden]') && e.getClientRects().length && e.id !== 'g-fechar' && e.id !== 'a-fechar' || (e.classList && (e.id === 'g-fechar' || e.id === 'a-fechar') && e.getClientRects().length));
+}
+function moverFoco(dx, dy) {
+  const lista = focaveis();
+  const atual = lista.includes(document.activeElement) ? document.activeElement : null;
+  if (!atual) { const p = lista.find(e => e.classList.contains('jogo')) || lista[0]; if (p) p.focus(); return; }
+  const a = atual.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let melhor = null, nota = Infinity;
+  for (const c of lista) {
+    if (c === atual) continue;
+    const r = c.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const ddx = cx - ax, ddy = cy - ay;
+    const along = dx ? ddx * dx : ddy * dy, across = dx ? Math.abs(ddy) : Math.abs(ddx);
+    if (along <= 4) continue;
+    const n = along + across * 2.2;
+    if (n < nota) { nota = n; melhor = c; }
+  }
+  if (melhor) { melhor.focus(); melhor.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+function jogoEmFoco() {
+  const f = document.activeElement && document.activeElement.closest && document.activeElement.closest('.jogo');
+  return f ? f.dataset.id : abertoId;
+}
+function mudarFiltro(passo) {
+  const itens = [...document.querySelectorAll('#menu .item')];
+  if (!itens.length) return;
+  let i = itens.findIndex(x => x.dataset.filtro === filtro);
+  i = (i + passo + itens.length) % itens.length;
+  filtro = itens[i].dataset.filtro; pedirEntrada = true; desenharTudo();
+  const primeiro = document.querySelector('#grade .jogo'); if (primeiro) primeiro.focus();
+}
+function acao(nome) {
+  const el = document.activeElement;
+  if (nome === 'a') { if (el && el !== document.body) el.click(); else moverFoco(0, 0); }
+  else if (nome === 'b') {
+    const dlg = document.querySelector('dialog[open]');
+    if (dlg) dlg.close(); else if (abertoId || $('#aparencia').classList.contains('aberta')) fecharGaveta();
+  }
+  else if (nome === 'x') { const id = jogoEmFoco(); if (id) window.api.jogar(id).then(d => { dados = d; desenharTudo(); }); }
+  else if (nome === 'y') { const j = achar(jogoEmFoco()); if (j) salvarJogo(j.id, { favorito: !j.favorito }); }
+  else if (nome === 'lb' || nome === 'rb') { if (escopo() === document.body) mudarFiltro(nome === 'lb' ? -1 : 1); }
+}
+function ajustarSlider(el, passo) {
+  el.value = Number(el.value) + passo * Number(el.step || 1);
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function lerControle(agora) {
+  const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected);
+  if (gp) {
+    const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const ent = {
+      esq: b(14) || ax < -0.55, dir: b(15) || ax > 0.55, cima: b(12) || ay < -0.55, baixo: b(13) || ay > 0.55,
+      a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5),
+    };
+    const algum = Object.values(ent).some(Boolean);
+    if (algum && !document.body.classList.contains('modo-controle')) { document.body.classList.add('modo-controle'); $('#dicas').hidden = false; }
+    for (const k of Object.keys(ent)) {
+      const antes = pad.estado[k]; pad.estado[k] = ent[k];
+      if (!ent[k]) { pad.ultimo[k] = 0; continue; }
+      const direcao = ['esq', 'dir', 'cima', 'baixo'].includes(k);
+      const espera = !antes ? 0 : (direcao ? (pad.ultimo[k + 'r'] ? 110 : 340) : Infinity);
+      if (!antes || agora - pad.ultimo[k] >= espera) {
+        if (antes && direcao) pad.ultimo[k + 'r'] = true; else pad.ultimo[k + 'r'] = false;
+        pad.ultimo[k] = agora;
+        if (k === 'esq' || k === 'dir') { const a = document.activeElement; if (a && a.type === 'range') ajustarSlider(a, k === 'dir' ? 1 : -1); else moverFoco(k === 'dir' ? 1 : -1, 0); }
+        else if (k === 'cima') moverFoco(0, -1);
+        else if (k === 'baixo') moverFoco(0, 1);
+        else acao(k);
+      }
+    }
+  }
+  requestAnimationFrame(lerControle);
+}
+window.addEventListener('gamepadconnected', () => { if (!pad.ativo) { pad.ativo = true; requestAnimationFrame(lerControle); } });
+window.addEventListener('gamepaddisconnected', () => { if (![...navigator.getGamepads()].some(g => g)) { document.body.classList.remove('modo-controle'); $('#dicas').hidden = true; } });
+document.addEventListener('mousemove', () => { if (document.body.classList.contains('modo-controle')) { document.body.classList.remove('modo-controle'); $('#dicas').hidden = true; } });
+// O destaque do topo também acompanha o foco (teclado e controle).
+$('#grade').addEventListener('focusin', e => {
+  const jogo = e.target.closest('.jogo');
+  if (jogo && jogo.dataset.id !== focoId) { focoId = jogo.dataset.id; desenharDestaque(); }
+});
+
+let tAviso;
+window.api.aoAvisar(m => {
+  const a = $('#aviso'); a.textContent = m; a.hidden = false;
+  clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 7000);
+});
+window.api.aoMudar(d => { dados = d; desenharDestaque(); if (abertoId) desenharGaveta(); desenharGrade(); desenharMenu(); });
+
+
+// ---------- Aparência ----------
+const TEMAS = {
+  'meia-noite': { nome: 'Meia-noite', fundo: '#090b11', painel: '#0f121b', elevado: '#161a26', linha: '#202637', texto: '#ece9e2', suave: '#8d93a8', acento: '#4d7cff' },
+  'carvao':     { nome: 'Carvão',     fundo: '#0e0e10', painel: '#151517', elevado: '#1e1e21', linha: '#2a2a2e', texto: '#efede8', suave: '#9a9aa2', acento: '#ffb020' },
+  'floresta':   { nome: 'Floresta',   fundo: '#08100c', painel: '#0d1812', elevado: '#14231b', linha: '#1e3328', texto: '#e8efe9', suave: '#85a090', acento: '#3ddc97' },
+  'brasa':      { nome: 'Brasa',      fundo: '#110a0b', painel: '#1a1011', elevado: '#241618', linha: '#3a2326', texto: '#f1e9e6', suave: '#a58f8b', acento: '#ff5d4a' },
+  'claro':      { nome: 'Claro',      fundo: '#f2f0eb', painel: '#ffffff', elevado: '#ebe8e1', linha: '#d9d5cb', texto: '#1b1d26', suave: '#6a6e80', acento: '#3b5bdb' },
+};
+const FONTES = {
+  padrao:  { nome: 'Padrão',  titulo: '"Bahnschrift","Segoe UI",sans-serif', corpo: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif' },
+  limpa:   { nome: 'Limpa',   titulo: '"Segoe UI Variable Display","Segoe UI",sans-serif', corpo: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif' },
+  classica:{ nome: 'Clássica',titulo: 'Georgia,"Times New Roman",serif', corpo: '"Segoe UI",system-ui,sans-serif' },
+  tecnica: { nome: 'Técnica', titulo: 'Consolas,"Cascadia Mono",monospace', corpo: 'Consolas,"Cascadia Mono",monospace' },
+};
+const CANTOS = { retos: ['Retos', '2px'], suaves: ['Suaves', '10px'], redondos: ['Redondos', '20px'] };
+const LAYOUTS = { vitrine: 'Vitrine', lista: 'Lista', prateleiras: 'Prateleiras' };
+const FAIXAS = { arte: 'Arte do jogo', lisa: 'Só cor' };
+
+function visual() {
+  const v = (dados.config && dados.config.visual) || {};
+  return {
+    tema: TEMAS[v.tema] ? v.tema : 'meia-noite',
+    acento: v.acento || null,
+    fonte: FONTES[v.fonte] ? v.fonte : 'padrao',
+    cantos: CANTOS[v.cantos] ? v.cantos : 'suaves',
+    tamanho: v.tamanho || 170,
+    layout: LAYOUTS[v.layout] ? v.layout : 'vitrine',
+    faixa: FAIXAS[v.faixa] ? v.faixa : 'arte',
+    fundoImagem: v.fundoImagem || null,
+  };
+}
+function aplicarVisual() {
+  const v = visual(), tm = TEMAS[v.tema], r = document.documentElement.style;
+  for (const k of ['fundo', 'painel', 'elevado', 'linha', 'texto', 'suave']) r.setProperty('--' + k, tm[k]);
+  r.setProperty('--acento', v.acento || tm.acento);
+  r.setProperty('--titulo', FONTES[v.fonte].titulo);
+  r.setProperty('--corpo', FONTES[v.fonte].corpo);
+  r.setProperty('--raio', CANTOS[v.cantos][1]);
+  r.setProperty('--tam', v.tamanho + 'px');
+  document.body.classList.toggle('tem-imagem', !!v.fundoImagem);
+  document.body.style.backgroundImage = v.fundoImagem ? `url("${url(v.fundoImagem)}")` : '';
+}
+function opcoes(idEl, mapa, atual, chave, nomeDe) {
+  const c = $(idEl); c.replaceChildren();
+  for (const k of Object.keys(mapa)) {
+    const b = el('button', 'opcao' + (k === atual ? ' on' : ''), nomeDe(mapa[k]));
+    b.dataset.chave = chave; b.dataset.valor = k;
+    c.append(b);
+  }
+}
+function desenharAparencia() {
+  const v = visual();
+  const c = $('#a-temas'); c.replaceChildren();
+  for (const [k, tm] of Object.entries(TEMAS)) {
+    const b = el('button', 'tema' + (k === v.tema ? ' on' : ''));
+    b.dataset.chave = 'tema'; b.dataset.valor = k;
+    const i = el('i'); i.style.background = `linear-gradient(90deg,${tm.fundo} 50%,${tm.acento} 50%)`;
+    b.append(i, el('span', '', tm.nome));
+    c.append(b);
+  }
+  $('#a-acento').value = v.acento || TEMAS[v.tema].acento;
+  opcoes('#a-layout', LAYOUTS, v.layout, 'layout', x => x);
+  opcoes('#a-fonte', FONTES, v.fonte, 'fonte', x => x.nome);
+  opcoes('#a-cantos', CANTOS, v.cantos, 'cantos', x => x[0]);
+  opcoes('#a-faixa', FAIXAS, v.faixa, 'faixa', x => x);
+  $('#a-tamanho').value = v.tamanho;
+}
+async function mudarVisual(patch) {
+  dados = await window.api.salvarVisual(patch);
+  if ('layout' in patch) pedirEntrada = true;
+  aplicarVisual(); desenharAparencia(); desenharTudo();
+}
+function abrirAparencia() {
+  if (abertoId) { fecharGaveta(); }
+  desenharAparencia();
+  $('#veu').hidden = false;
+  requestAnimationFrame(() => { $('#veu').classList.add('aberto'); $('#aparencia').classList.add('aberta'); });
+  $('#aparencia').setAttribute('aria-hidden', 'false');
+  prenderFoco($('#aparencia'));
+}
+$('#abrir-aparencia').addEventListener('click', abrirAparencia);
+$('#a-fechar').addEventListener('click', fecharGaveta);
+$('#aparencia').addEventListener('click', e => {
+  const o = e.target.closest('[data-chave]');
+  if (o) { const p = { [o.dataset.chave]: o.dataset.valor }; if (o.dataset.chave === 'tema') p.acento = null; mudarVisual(p); }
+});
+$('#a-acento').addEventListener('input', e => { document.documentElement.style.setProperty('--acento', e.target.value); });
+$('#a-acento').addEventListener('change', e => mudarVisual({ acento: e.target.value }));
+$('#a-acento-tema').addEventListener('click', () => mudarVisual({ acento: null }));
+$('#a-tamanho').addEventListener('input', e => document.documentElement.style.setProperty('--tam', e.target.value + 'px'));
+$('#a-tamanho').addEventListener('change', e => mudarVisual({ tamanho: Number(e.target.value) }));
+$('#a-img').addEventListener('click', async () => { dados = await window.api.imagemFundo(); aplicarVisual(); });
+$('#a-img-sem').addEventListener('click', () => mudarVisual({ fundoImagem: null }));
+$('#a-exportar').addEventListener('click', () => window.api.exportarVisual());
+$('#a-importar').addEventListener('click', async () => { dados = await window.api.importarVisual(); aplicarVisual(); desenharAparencia(); desenharTudo(); });
+$('#a-padrao').addEventListener('click', async () => { if (confirm('Voltar o visual ao padrão? Seus jogos e anotações não mudam.')) { dados = await window.api.resetarVisual(); aplicarVisual(); desenharAparencia(); desenharTudo(); } });
+
+async function carregar() {
+  $('#atualizar').textContent = 'Procurando…';
+  dados = await window.api.carregar();
+  aplicarVisual();
+  pedirEntrada = true;
+  desenharTudo();
+  $('#atualizar').textContent = 'Procurar jogos de novo';
+}
+$('#config').addEventListener('click', async () => {
+  $('#cfg-inicio').checked = await window.api.lerInicio();
+  const tec = await window.api.lerTeclado();
+  $('#cfg-teclado').checked = tec.ativo; $('#cfg-tecla').textContent = nomeTecla(tec.tecla); $('#cfg-tecla').dataset.tecla = tec.tecla; $('#cfg-tecla-msg').textContent = '';
+  const ctl = await window.api.lerControle();
+  mostrarCustom(ctl);
+  $('#cfg-controle').checked = ctl.ativo; $('#cfg-combo').value = ctl.combo;
+  $('#cfg-chave').value = (dados.config && dados.config.sgdbKey) || ''; $('#cfg').showModal(); });
+$('#bk-exportar').addEventListener('click', async () => { if (await window.api.exportarBackup()) alert('Backup salvo.'); });
+$('#bk-importar').addEventListener('click', async () => {
+  if (!confirm('Restaurar um backup substitui seus favoritos, etiquetas, coleções, anotações e visual atuais. Continuar?')) return;
+  const r = await window.api.importarBackup();
+  if (r.ok) { dados = r.dados; aplicarVisual(); desenharTudo(); $('#cfg').close(); alert('Backup restaurado.'); }
+  else alert('Não consegui ler esse arquivo. Escolha um backup salvo por este programa.');
+});
+$('#cfg-inicio').addEventListener('change', async e => { e.target.checked = await window.api.salvarInicio(e.target.checked); });
+// ---------- Atalho do teclado ----------
+const nomeTecla = a => a.replace(/Control/g, 'Ctrl').replace(/Super/g, 'Win').replace(/\+/g, ' + ');
+function aceleradorDe(e) {
+  const mods = [];
+  if (e.ctrlKey) mods.push('Control'); if (e.altKey) mods.push('Alt'); if (e.shiftKey) mods.push('Shift'); if (e.metaKey) mods.push('Super');
+  const c = e.code; let k = null;
+  if (/^Key[A-Z]$/.test(c)) k = c.slice(3);
+  else if (/^Digit\d$/.test(c)) k = c.slice(5);
+  else if (/^F\d{1,2}$/.test(c)) k = c;
+  else k = { Space: 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert' }[c] || null;
+  return { mods, k };
+}
+async function salvarTecladoUI(tecla) {
+  const msg = $('#cfg-tecla-msg');
+  const r = await window.api.salvarTeclado({ ativo: $('#cfg-teclado').checked, tecla });
+  $('#cfg-teclado').checked = r.ativo;
+  $('#cfg-tecla').textContent = nomeTecla(r.tecla); $('#cfg-tecla').dataset.tecla = r.tecla;
+  msg.textContent = r.ok ? (r.ativo ? 'Ligado.' : '') : 'Essa combinação já é usada por outro programa. Escolha outra.';
+}
+$('#cfg-teclado').addEventListener('change', () => salvarTecladoUI($('#cfg-tecla').dataset.tecla || 'Control+Alt+J'));
+$('#cfg-tecla').addEventListener('click', () => {
+  const b = $('#cfg-tecla'), msg = $('#cfg-tecla-msg'), antes = b.textContent;
+  b.textContent = 'Aperte a combinação…'; msg.textContent = 'Use Ctrl, Alt ou Shift mais uma tecla. Esc cancela.';
+  const ouvir = async e => {
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') { fim(); b.textContent = antes; msg.textContent = ''; return; }
+    const { mods, k } = aceleradorDe(e);
+    if (!k) return; // só apertou Ctrl/Alt/Shift; espera a tecla
+    if (!mods.length) { msg.textContent = 'Inclua Ctrl, Alt ou Shift na combinação.'; return; }
+    fim();
+    const tecla = [...mods, k].join('+');
+    $('#cfg-teclado').checked = true;
+    await salvarTecladoUI(tecla);
+  };
+  const fim = () => document.removeEventListener('keydown', ouvir, true);
+  document.addEventListener('keydown', ouvir, true);
+});
+$('#cfg-controle').addEventListener('change', salvarControleUI);
+$('#cfg-combo').addEventListener('change', salvarControleUI);
+function mostrarCustom(c) {
+  const o = $('#opt-custom');
+  o.hidden = !c.nomeCustom;
+  o.textContent = c.nomeCustom ? `Meu atalho: ${c.nomeCustom}` : 'Meu atalho';
+}
+$('#cfg-gravar').addEventListener('click', async () => {
+  const b = $('#cfg-gravar'), msg = $('#cfg-gravar-msg');
+  b.disabled = true; msg.textContent = 'Agora segure 2 ou mais botões do controle por meio segundo e solte (20 s)…';
+  const r = await window.api.gravarControle();
+  b.disabled = false;
+  if (!r.ok) { msg.textContent = r.motivo === 'nada' ? 'Não detectei nenhum botão. Tente de novo.' : 'Use pelo menos 2 botões juntos.'; return; }
+  const c = await window.api.salvarControle({ ativo: true, combo: 'custom', mascara: r.mascara });
+  $('#cfg-controle').checked = c.ativo;
+  mostrarCustom({ nomeCustom: r.nomes });
+  $('#cfg-combo').value = 'custom';
+  msg.textContent = `Gravado: ${r.nomes}. Segure por 1 segundo para abrir.`;
+});
+async function salvarControleUI() {
+  const c = await window.api.salvarControle({ ativo: $('#cfg-controle').checked, combo: $('#cfg-combo').value });
+  $('#cfg-controle').checked = c.ativo; $('#cfg-combo').value = c.combo;
+}
+$('#cfg-fechar').addEventListener('click', () => $('#cfg').close());
+$('#cfg-salvar').addEventListener('click', async () => { dados = await window.api.salvarConfig({ sgdbKey: $('#cfg-chave').value }); $('#cfg').close(); desenharTudo(); });
+$('#cfg-buscar').addEventListener('click', async () => { dados = await window.api.buscarCapas(); $('#cfg').close(); desenharTudo(); });
+$('#g-fechar').addEventListener('click', fecharGaveta);
+carregar();

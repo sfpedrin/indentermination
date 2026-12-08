@@ -1,0 +1,123 @@
+// Procura jogos instalados nas lojas. Só lê arquivos, nunca altera nada.
+const fs = require('fs');
+const path = require('path');
+
+const IGNORAR = /(redistributable|soundtrack|audiobook|proton|steam linux runtime|steamworks|dedicated server|\bsdk\b|\bbeta tool)/i;
+
+function lerAcf(texto, chave) {
+  const m = texto.match(new RegExp('"' + chave + '"\\s+"([^"]*)"', 'i'));
+  return m ? m[1] : '';
+}
+
+function bibliotecasSteam() {
+  const bases = ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam'];
+  const achadas = new Set();
+  for (const base of bases) {
+    if (!fs.existsSync(base)) continue;
+    achadas.add(base);
+    try {
+      const vdf = fs.readFileSync(path.join(base, 'steamapps', 'libraryfolders.vdf'), 'utf8');
+      for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) achadas.add(m[1].replace(/\\\\/g, '\\'));
+    } catch {}
+  }
+  return [...achadas];
+}
+
+function escanearSteam() {
+  const jogos = [];
+  for (const lib of bibliotecasSteam()) {
+    const pasta = path.join(lib, 'steamapps');
+    let arquivos = [];
+    try { arquivos = fs.readdirSync(pasta).filter(f => /^appmanifest_\d+\.acf$/.test(f)); } catch { continue; }
+    for (const f of arquivos) {
+      try {
+        const t = fs.readFileSync(path.join(pasta, f), 'utf8');
+        const appid = lerAcf(t, 'appid');
+        const nome = lerAcf(t, 'name');
+        const dir = lerAcf(t, 'installdir');
+        if (!appid || !nome || IGNORAR.test(nome)) continue;
+        jogos.push({
+          id: 'steam-' + appid, nome, loja: 'Steam',
+          pasta: path.join(pasta, 'common', dir),
+          lancar: { tipo: 'url', alvo: 'steam://rungameid/' + appid },
+          steamAppId: appid,
+        });
+      } catch {}
+    }
+  }
+  return jogos;
+}
+
+function escanearEpic() {
+  const jogos = [];
+  const dir = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests';
+  let arquivos = [];
+  try { arquivos = fs.readdirSync(dir).filter(f => f.endsWith('.item')); } catch { return jogos; }
+  for (const f of arquivos) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      if (!j.DisplayName || IGNORAR.test(j.DisplayName)) continue;
+      const nome = j.DisplayName.replace(/[®™]/g, '').trim();
+      jogos.push({
+        id: 'epic-' + (j.CatalogItemId || j.AppName), nome, loja: 'Epic',
+        pasta: j.InstallLocation,
+        lancar: { tipo: 'url', alvo: `com.epicgames.launcher://apps/${j.CatalogNamespace}%3A${j.CatalogItemId}%3A${j.AppName}?action=launch&silent=true` },
+      });
+    } catch {}
+  }
+  return jogos;
+}
+
+function escanearPastas(raizes, loja) {
+  const jogos = [];
+  for (const raiz of raizes) {
+    let itens = [];
+    try { itens = fs.readdirSync(raiz, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { continue; }
+    for (const d of itens) {
+      if (/launcher|cache|^ea (app|desktop)|^ubisoft game launcher/i.test(d.name)) continue;
+      const pasta = path.join(raiz, d.name);
+      jogos.push({ id: loja.toLowerCase() + '-' + d.name.toLowerCase().replace(/\W+/g, '-'), nome: d.name, loja, pasta, lancar: { tipo: 'pasta', alvo: pasta } });
+    }
+  }
+  return jogos;
+}
+
+function escanearTudo() {
+  return [
+    ...escanearSteam(),
+    ...escanearEpic(),
+    ...escanearPastas(['C:\\Program Files\\EA Games', 'C:\\Program Files (x86)\\EA Games', 'C:\\Program Files\\Electronic Arts'], 'EA'),
+    ...escanearPastas(['C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games'], 'Ubisoft'),
+  ];
+}
+
+// Lê o tempo jogado e a última vez que a própria Steam registrou (guarda o maior entre as contas do PC).
+function tempoSteam() {
+  const mapa = new Map();
+  const base = 'C:\\Program Files (x86)\\Steam\\userdata';
+  let contas = [];
+  try { contas = fs.readdirSync(base); } catch { return mapa; }
+  for (const conta of contas) {
+    let linhas;
+    try { linhas = fs.readFileSync(path.join(base, conta, 'config', 'localconfig.vdf'), 'utf8').split(/\r?\n/); } catch { continue; }
+    let dentro = false, prof = 0, appAtual = null;
+    for (const l of linhas) {
+      const s = l.trim();
+      if (!dentro) { if (s === '"apps"') dentro = true, prof = -1; continue; }
+      if (s === '{') { prof++; continue; }
+      if (s === '}') { prof--; if (prof === 1) appAtual = null; if (prof < 0) break; continue; }
+      const m = s.match(/^"([^"]+)"(?:\s+"([^"]*)")?$/);
+      if (!m) continue;
+      if (prof === 0 && m[2] === undefined) { appAtual = m[1]; continue; }
+      if (prof === 1 && appAtual && m[2] !== undefined) {
+        const reg = mapa.get(appAtual) || { min: 0, ultima: 0 };
+        if (m[1] === 'Playtime') reg.min = Math.max(reg.min, parseInt(m[2], 10) || 0);
+        if (m[1] === 'LastPlayed') reg.ultima = Math.max(reg.ultima, parseInt(m[2], 10) || 0);
+        mapa.set(appAtual, reg);
+      }
+    }
+  }
+  return mapa;
+}
+
+module.exports = { escanearTudo, tempoSteam };

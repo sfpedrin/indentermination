@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:">
+<title>Biblioteca de Jogos</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<aside id="lateral">
+  <div class="marca"><i></i>Biblioteca</div>
+  <nav id="menu"></nav>
+  <div class="rodape">
+    <button id="adicionar" class="btn-fantasma">+ Adicionar jogo</button>
+    <button id="atualizar" class="btn-fantasma">Procurar jogos de novo</button>
+    <button id="abrir-aparencia" class="btn-fantasma">Aparência</button>
+    <button id="config" class="btn-fantasma">Configurações</button>
+  </div>
+</aside>
+
+<main>
+  <section id="destaque">
+    <div id="d-sigla" aria-hidden="true"></div>
+    <div class="d-texto">
+      <div id="d-loja"></div>
+      <h1 id="d-nome"></h1>
+      <p id="d-info"></p>
+      <div class="d-acoes">
+        <button id="d-jogar" class="btn-jogar">Jogar</button>
+        <button id="d-detalhes" class="btn-fantasma">Detalhes</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="barra">
+    <input id="busca" type="search" placeholder="Buscar por nome ou etiqueta" autocomplete="off">
+    <select id="ordem" aria-label="Ordem">
+      <option value="nome">Ordem alfabética</option>
+      <option value="tempo">Mais jogados</option>
+      <option value="recente">Jogados há pouco</option>
+    </select>
+    <span id="contagem"></span>
+  </div>
+
+  <section id="grade"></section>
+  <div id="dicas" hidden aria-hidden="true"><span><b>A</b> Abrir</span><span><b>X</b> Jogar</span><span><b>Y</b> Favoritar</span><span><b>B</b> Voltar</span><span><b>LB</b><b>RB</b> Filtro</span></div>
+  <p id="vazio" hidden></p>
+</main>
+
+<div id="veu" hidden></div>
+<aside id="gaveta" role="dialog" aria-modal="true" aria-label="Detalhes do jogo" aria-hidden="true">
+  <button id="g-fechar" class="g-fechar" aria-label="Fechar">×</button>
+  <div id="g-capa"></div>
+  <div class="g-corpo">
+    <h2 id="g-nome"></h2>
+    <p id="g-sub"></p>
+    <div class="g-acoes">
+      <button id="g-jogar" class="btn-jogar">Jogar</button>
+      <button id="g-pasta" class="btn-fantasma">Abrir pasta</button>
+      <button id="g-fav" class="btn-fantasma">Favoritar</button>
+      <button id="g-capa-btn" class="btn-fantasma">Trocar capa</button>
+    </div>
+    <p id="g-desc" class="g-desc"></p>
+    <p id="g-meta" class="sem"></p>
+    <h3>Etiquetas</h3>
+    <div id="g-etiquetas" class="chips"></div>
+    <input id="g-nova-etiqueta" placeholder="Nova etiqueta e Enter" maxlength="24">
+    <h3>Coleções</h3>
+    <div id="g-colecoes" class="chips"></div>
+    <h3>Anotações</h3>
+    <textarea id="g-nota" placeholder="Onde parou, o que falta fazer, dicas…"></textarea>
+    <button id="g-ocultar" class="btn-texto"></button>
+    <button id="g-remover" class="btn-texto" hidden>Remover da biblioteca</button>
+  </div>
+</aside>
+<aside id="aparencia" role="dialog" aria-modal="true" aria-label="Aparência" aria-hidden="true">
+  <button id="a-fechar" class="g-fechar" aria-label="Fechar">×</button>
+  <div class="g-corpo">
+    <h2>Aparência</h2>
+    <p class="sem">As mudanças aparecem na hora e ficam salvas.</p>
+    <h3>Tema</h3>
+    <div id="a-temas" class="temas"></div>
+    <h3>Cor de destaque</h3>
+    <div class="linha-a"><input type="color" id="a-acento" aria-label="Cor de destaque"><button id="a-acento-tema" class="btn-texto">Usar a cor do tema</button></div>
+    <h3>Estilo da biblioteca</h3>
+    <div id="a-layout" class="opcoes"></div>
+    <h3>Tamanho das capas</h3>
+    <input type="range" id="a-tamanho" min="130" max="260" step="10">
+    <h3>Letras</h3>
+    <div id="a-fonte" class="opcoes"></div>
+    <h3>Cantos</h3>
+    <div id="a-cantos" class="opcoes"></div>
+    <h3>Faixa do topo</h3>
+    <div id="a-faixa" class="opcoes"></div>
+    <h3>Plano de fundo</h3>
+    <div class="linha-a"><button id="a-img" class="btn-fantasma">Escolher imagem</button><button id="a-img-sem" class="btn-texto">Tirar imagem</button></div>
+    <h3>Seu visual</h3>
+    <div class="linha-a"><button id="a-exportar" class="btn-fantasma">Exportar</button><button id="a-importar" class="btn-fantasma">Importar</button><button id="a-padrao" class="btn-texto">Voltar ao padrão</button></div>
+  </div>
+</aside>
+<dialog id="cfg">
+  <h2>Configurações</h2>
+  <p class="sem">Capas dos jogos da Steam vêm sozinhas. Para jogos de outras lojas e os adicionados na mão, cole abaixo a chave gratuita do SteamGridDB.</p>
+  <label for="cfg-chave">Chave do SteamGridDB</label>
+  <input id="cfg-chave" type="password" autocomplete="off" placeholder="Cole a chave aqui">
+  <label class="check"><input type="checkbox" id="cfg-inicio"> Abrir o programa quando o PC ligar</label>
+  <label class="check"><input type="checkbox" id="cfg-teclado"> Abrir a biblioteca com um atalho no teclado</label>
+  <p class="sem">Funciona de qualquer lugar, até dentro de um jogo. Apertar de novo com a biblioteca na frente esconde ela. Segue a mesma regra do controle: fechar a janela só esconde o programa.</p>
+  <div class="linha-a"><button id="cfg-tecla" class="btn-fantasma">Ctrl + Alt + J</button><span id="cfg-tecla-msg" class="sem"></span></div>
+  <label class="check"><input type="checkbox" id="cfg-controle"> Abrir a biblioteca com um atalho no controle</label>
+  <p class="sem" id="cfg-controle-aviso">Funciona com controle de Xbox (ou compatível). O programa fica escondido ao lado do relógio e escuta o controle; fechar a janela só o esconde. Para sair de vez, use o ícone ao lado do relógio.</p>
+  <select id="cfg-combo" aria-label="Atalho do controle">
+    <option value="back-start">Segurar Voltar + Menu por 1 segundo</option>
+    <option value="lb-rb-start">Segurar LB + RB + Menu por 1 segundo</option>
+    <option value="sticks">Segurar os dois cliques dos analógicos por 1 segundo</option>
+    <option value="guide">Segurar o botão Xbox por 1 segundo</option>
+    <option value="custom" id="opt-custom" hidden>Meu atalho</option>
+  </select>
+  <div class="linha-a" style="margin-top:8px"><button id="cfg-gravar" class="btn-fantasma">Gravar meu atalho</button><span id="cfg-gravar-msg" class="sem"></span></div>
+  <label>Backup da biblioteca</label>
+  <p class="sem">Guarda favoritos, etiquetas, coleções, anotações, tempo jogado e visual. O programa também faz uma cópia automática por dia (guarda as 7 últimas).</p>
+  <div class="cfg-acoes" style="justify-content:flex-start;margin-top:10px">
+    <button id="bk-exportar" class="btn-fantasma">Salvar backup</button>
+    <button id="bk-importar" class="btn-fantasma">Restaurar backup</button>
+  </div>
+  <div class="cfg-acoes">
+    <button id="cfg-buscar" class="btn-fantasma">Buscar capas de novo</button>
+    <button id="cfg-salvar" class="btn-jogar">Salvar</button>
+    <button id="cfg-fechar" class="btn-fantasma">Fechar</button>
+  </div>
+</dialog>
+<div id="aviso" role="status" aria-live="polite" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
