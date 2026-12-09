@@ -579,7 +579,7 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 .poster .chip,.jogo .tempo{display:none!important}
 
 
-/* ---------- Abertura: olhos que acendem no escuro, olham e piscam (≈5 s) ---------- */
+/* ---------- Abertura: olhos que acendem no escuro e olham em volta (≈5 s) ---------- */
 #abertura{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center;overflow:hidden;transition:opacity .8s ease}
 #abertura.fim{opacity:0;pointer-events:none}
 .olhos{position:relative;width:min(58vw,860px);overflow:visible}
@@ -604,11 +604,6 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 #abertura.tocar .olho{animation:ol-abrir 1.15s cubic-bezier(.16,.84,.3,1) .7s forwards}
 #abertura.tocar .halo{animation:ol-pulsar 1.8s ease-in-out 1.6s infinite alternate}
 #abertura.tocar .pupila{animation:ol-olhar 2s cubic-bezier(.45,0,.25,1) 1.75s both}
-/* piscada: fecha rápido com aceleração, segura um instante e abre devagar com leve rebote */
-#abertura.tocar .dir .palpebra{animation:ol-piscar .82s linear 3.05s both}
-/* o outro olho aperta um pouco junto, como numa piscadela de verdade */
-#abertura.tocar .esq .palpebra{animation:ol-apertar .82s linear 3.05s both}
-#abertura.tocar .dir .brilho{animation:ol-brilho .82s linear 3.05s both}
 #abertura.sumir .olhos{animation:ol-sumir .7s cubic-bezier(.5,0,.75,0) forwards}
 #abertura.sumir .ab-aura{animation:ol-sumir .7s ease-in forwards}
 
