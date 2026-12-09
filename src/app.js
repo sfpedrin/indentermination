@@ -544,6 +544,7 @@ async function carregar() {
   $('#atualizar').textContent = 'Procurar jogos de novo';
 }
 $('#config').addEventListener('click', async () => {
+  $('#cfg-versao').textContent = 'Ludoteca versão ' + await window.api.versao();
   $('#cfg-inicio').checked = await window.api.lerInicio();
   const tec = await window.api.lerTeclado();
   $('#cfg-teclado').checked = tec.ativo; $('#cfg-tecla').textContent = nomeTecla(tec.tecla); $('#cfg-tecla').dataset.tecla = tec.tecla; $('#cfg-tecla-msg').textContent = '';

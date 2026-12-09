@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:">
-<title>Biblioteca de Jogos</title>
+<title>Ludoteca</title>
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 <aside id="lateral">
-  <div class="marca"><i></i>Biblioteca</div>
+  <div class="marca"><i></i>Ludoteca</div>
   <nav id="menu"></nav>
   <div class="rodape">
     <button id="adicionar" class="btn-fantasma">+ Adicionar jogo</button>
@@ -100,14 +100,15 @@
 </aside>
 <dialog id="cfg">
   <h2>Configurações</h2>
+  <p class="sem" id="cfg-versao"></p>
   <p class="sem">Capas dos jogos da Steam vêm sozinhas. Para jogos de outras lojas e os adicionados na mão, cole abaixo a chave gratuita do SteamGridDB.</p>
   <label for="cfg-chave">Chave do SteamGridDB</label>
   <input id="cfg-chave" type="password" autocomplete="off" placeholder="Cole a chave aqui">
   <label class="check"><input type="checkbox" id="cfg-inicio"> Abrir o programa quando o PC ligar</label>
-  <label class="check"><input type="checkbox" id="cfg-teclado"> Abrir a biblioteca com um atalho no teclado</label>
-  <p class="sem">Funciona de qualquer lugar, até dentro de um jogo. Apertar de novo com a biblioteca na frente esconde ela. Segue a mesma regra do controle: fechar a janela só esconde o programa.</p>
+  <label class="check"><input type="checkbox" id="cfg-teclado"> Abrir a Ludoteca com um atalho no teclado</label>
+  <p class="sem">Funciona de qualquer lugar, até dentro de um jogo. Apertar de novo com a Ludoteca na frente esconde ela. Segue a mesma regra do controle: fechar a janela só esconde o programa.</p>
   <div class="linha-a"><button id="cfg-tecla" class="btn-fantasma">Ctrl + Alt + J</button><span id="cfg-tecla-msg" class="sem"></span></div>
-  <label class="check"><input type="checkbox" id="cfg-controle"> Abrir a biblioteca com um atalho no controle</label>
+  <label class="check"><input type="checkbox" id="cfg-controle"> Abrir a Ludoteca com um atalho no controle</label>
   <p class="sem" id="cfg-controle-aviso">Funciona com controle de Xbox (ou compatível). O programa fica escondido ao lado do relógio e escuta o controle; fechar a janela só o esconde. Para sair de vez, use o ícone ao lado do relógio.</p>
   <select id="cfg-combo" aria-label="Atalho do controle">
     <option value="back-start">Segurar Voltar + Menu por 1 segundo</option>

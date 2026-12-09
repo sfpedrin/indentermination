@@ -329,9 +329,9 @@ function ajustarBandeja() {
   const ativo = segundoPlano();
   if (ativo && !bandeja) {
     bandeja = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icone.png')).resize({ width: 16, height: 16 }));
-    bandeja.setToolTip('Biblioteca de Jogos');
+    bandeja.setToolTip('Ludoteca');
     bandeja.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Abrir a biblioteca', click: mostrarJanela },
+      { label: 'Abrir a Ludoteca', click: mostrarJanela },
       { label: 'Sair de vez', click: () => { saindo = true; app.quit(); } },
     ]));
     bandeja.on('click', mostrarJanela);
@@ -483,13 +483,15 @@ ipcMain.handle('colecoes:salvar', (_e, colecoes) => {
   return dados;
 });
 
-if (process.env.BJ_DADOS) app.setPath('userData', process.env.BJ_DADOS); // uso interno de teste
+// Os dados continuam na pasta de sempre, mesmo com o nome novo do app.
+app.setPath('userData', process.env.BJ_DADOS || path.join(app.getPath('appData'), 'biblioteca-de-jogos'));
 // Só uma janela por vez (evita abrir duas quando o programa já iniciou com o Windows).
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => mostrarJanela());
 
 // ---- Iniciar com o Windows ----
 const opcoesInicio = abrir => ({ openAtLogin: abrir, path: process.execPath, args: app.isPackaged ? ['--oculto'] : [app.getAppPath(), '--oculto'] });
+ipcMain.handle('app:versao', () => app.getVersion());
 ipcMain.handle('inicio:ler', () => !!dados.config.iniciarComWindows);
 ipcMain.handle('inicio:salvar', (_e, abrir) => {
   app.setLoginItemSettings(opcoesInicio(!!abrir));
@@ -501,13 +503,17 @@ ipcMain.handle('inicio:salvar', (_e, abrir) => {
 app.whenReady().then(() => {
   backupDiario();
   dados = carregarArquivo();
+  if (!dados.config.migradoLudoteca) { // limpa o registro de início automático com o nome antigo do app
+    app.setLoginItemSettings({ openAtLogin: false, name: 'electron.app.Biblioteca de Jogos' });
+    dados.config.migradoLudoteca = true; salvar();
+  }
   if (dados.config.iniciarComWindows) app.setLoginItemSettings(opcoesInicio(true)); // renova o registro com o modo escondido
   const escondido = process.argv.includes('--oculto') && segundoPlano();
   win = new BrowserWindow({
     show: !escondido,
     icon: path.join(__dirname, 'icone.png'),
     width: 1440, height: 900, minWidth: 980, minHeight: 640,
-    backgroundColor: '#090b11', title: 'Biblioteca de Jogos', autoHideMenuBar: true,
+    backgroundColor: '#090b11', title: 'Ludoteca', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
