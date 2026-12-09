@@ -7,6 +7,26 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<div id="abertura" aria-hidden="true">
+  <svg class="olhos" viewBox="0 0 400 170" role="presentation">
+    <defs>
+      <radialGradient id="ol-luz" cx="50%" cy="55%" r="60%">
+        <stop offset="0" stop-color="#fff6ff"/><stop offset=".35" stop-color="#ff8ae0"/><stop offset=".75" stop-color="#b14dff"/><stop offset="1" stop-color="#5a12b8"/>
+      </radialGradient>
+      <filter id="ol-halo" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="14"/></filter>
+    </defs>
+    <g class="olho esq">
+      <path class="halo" d="M38 64 C88 46 152 62 178 100 C128 116 68 106 38 64 Z" filter="url(#ol-halo)"/>
+      <path class="iris" d="M38 64 C88 46 152 62 178 100 C128 116 68 106 38 64 Z"/>
+      <ellipse class="pupila" cx="122" cy="86" rx="5.5" ry="15"/>
+    </g>
+    <g class="olho dir">
+      <path class="halo" d="M362 64 C312 46 248 62 222 100 C272 116 332 106 362 64 Z" filter="url(#ol-halo)"/>
+      <path class="iris" d="M362 64 C312 46 248 62 222 100 C272 116 332 106 362 64 Z"/>
+      <ellipse class="pupila" cx="278" cy="86" rx="5.5" ry="15"/>
+    </g>
+  </svg>
+</div>
 <div id="aurora" aria-hidden="true"><i></i><i></i><i></i><i class="grao"></i></div>
 <div id="arte-fundo" aria-hidden="true"><i></i><i></i></div>
 <div id="barra-janela" aria-hidden="true"></div>
@@ -127,7 +147,7 @@
         <section><h3>Etiquetas</h3><div id="tj-etiquetas" class="chips"></div><input id="tj-nova-etiqueta" placeholder="Nova etiqueta e Enter" maxlength="24"></section>
         <section><h3>Coleções</h3><div id="tj-colecoes" class="chips"></div></section>
         <section class="tj-detalhes"><h3>Detalhes</h3><dl id="tj-detalhes"></dl></section>
-        <section><h3>Gerenciar</h3><div class="linha-a"><button id="tj-capa-btn" class="btn-fantasma">Trocar capa</button><button id="tj-ocultar" class="btn-fantasma"></button><button id="tj-remover" class="btn-fantasma" hidden>Remover da biblioteca</button></div></section>
+        <section><h3>Gerenciar</h3><div class="linha-a"><button id="tj-buscar-capa" class="btn-fantasma">Buscar capa e fundo</button><button id="tj-capa-btn" class="btn-fantasma">Capa do PC</button><button id="tj-fundo-btn" class="btn-fantasma">Fundo do PC</button><button id="tj-ocultar" class="btn-fantasma"></button><button id="tj-remover" class="btn-fantasma" hidden>Remover da biblioteca</button></div></section>
       </aside>
     </div>
   </section>
@@ -168,6 +188,12 @@
     <div class="linha-a"><button id="a-exportar" class="btn-fantasma">Exportar</button><button id="a-importar" class="btn-fantasma">Importar</button><button id="a-padrao" class="btn-texto">Voltar ao padrão</button></div>
   </div>
 </aside>
+<dialog id="dlg-capa" aria-labelledby="dc-titulo">
+  <div class="cfg-topo"><h2 id="dc-titulo">Buscar capa e fundo</h2><button id="dc-fechar" class="ico-btn" data-ico="fechar" data-dica="Fechar" aria-label="Fechar"></button></div>
+  <p class="sem">Digite o nome do jogo e escolha o certo. A capa, o fundo e a descrição vêm da Steam.</p>
+  <input id="dc-q" type="search" placeholder="Nome do jogo" autocomplete="off">
+  <div id="dc-lista" class="dc-lista"></div>
+</dialog>
 <dialog id="cfg">
   <div class="cfg-topo"><h2>Configurações</h2><button id="cfg-fechar" class="ico-btn" data-ico="fechar" data-dica="Fechar" aria-label="Fechar"></button></div>
   <div class="cfg-corpo">
@@ -183,6 +209,7 @@
         <h3>Geral</h3>
         <p class="sem" id="cfg-versao"></p>
         <label class="check"><input type="checkbox" id="cfg-inicio"> Abrir o programa quando o PC ligar</label>
+        <label class="check"><input type="checkbox" id="cfg-abertura"> Mostrar a animação de abertura</label>
         <label>Visual</label>
         <p class="sem">Temas, cores, letras, tamanho das capas e imagem de fundo.</p>
         <div class="linha-a"><button id="cfg-aparencia" class="btn-fantasma">Abrir a Aparência</button></div>

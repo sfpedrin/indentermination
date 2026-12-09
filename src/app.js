@@ -174,6 +174,12 @@ function desenharDestaque() {
 }
 
 // ---------- Vitrine ----------
+// Capa desenhada para quem não tem arte: ícone do programa num vidro e o nome grande.
+function capaGerada(p, j) {
+  p.classList.add('gerada');
+  if (j.icone) { const t = el('span', 'pg-ico'); const i = el('i'); i.style.backgroundImage = `url("${url(j.icone)}")`; t.append(i); p.append(t); }
+  p.append(el('span', 'pg-nome', j.nome));
+}
 function criarCard(j) {
   const c = el('div', 'jogo' + (j.naoInstalado ? ' nao-inst' : ''));
   c.tabIndex = 0;
@@ -182,6 +188,7 @@ function criarCard(j) {
   const p = el('div', 'poster' + (j.capa ? ' com-capa' : ''));
   if (j.capa) p.style.backgroundImage = `url("${url(j.capa)}")`;
   p.append(el('span', 'chip', j.naoInstalado ? j.loja + ' · não instalado' : j.loja), el('b', '', sigla(j.nome)));
+  if (!j.capa) capaGerada(p, j);
   if (j.favorito) p.append(el('span', 'estrela', '★'));
   c.append(p, el('div', 'nome', j.nome), el('div', 'loja-lista', j.loja));
   if (tempoDe(j)) c.append(el('div', 'tempo', duracao(tempoDe(j))));
@@ -256,6 +263,8 @@ function desenharJogo() {
   pos.className = 'poster' + (j.capa ? ' com-capa' : '');
   pos.style.backgroundImage = j.capa ? `url("${url(j.capa)}")` : '';
   pos.querySelector('b').textContent = sigla(j.nome);
+  pos.querySelectorAll('.pg-ico,.pg-nome').forEach(x => x.remove());
+  if (!j.capa) capaGerada(pos, j);
   $('#tj-loja').textContent = j.loja;
   $('#tj-nome').textContent = j.nome;
   const meta = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
@@ -374,6 +383,8 @@ document.addEventListener('click', async e => {
     if (e.target.closest('#tj-voltar')) fecharJogo();
     else if (e.target.closest('#tj-jogar')) { dados = await window.api.jogar(j.id); desenharTudo(); }
     else if (e.target.closest('#tj-capa-btn')) { dados = await window.api.capaPropria(j.id); desenharTudo(); }
+    else if (e.target.closest('#tj-fundo-btn')) { dados = await window.api.fundoProprio(j.id); desenharTudo(); }
+    else if (e.target.closest('#tj-buscar-capa')) abrirBuscaCapa(j);
     else if (e.target.closest('#tj-pasta')) window.api.abrirPasta(j.id);
     else if (e.target.closest('#tj-loja-btn')) window.api.abrirLoja(j.id);
     else if (e.target.closest('#tj-fav')) return salvarJogo(j.id, { favorito: !j.favorito });
@@ -662,6 +673,7 @@ $('#config').addEventListener('click', async () => {
   abaCfg('geral');
   $('#cfg-versao').textContent = 'Ludoteca versão ' + await window.api.versao();
   $('#cfg-inicio').checked = await window.api.lerInicio();
+  $('#cfg-abertura').checked = await window.api.lerAbertura();
   const tec = await window.api.lerTeclado();
   $('#cfg-teclado').checked = tec.ativo; $('#cfg-tecla').textContent = nomeTecla(tec.tecla); $('#cfg-tecla').dataset.tecla = tec.tecla; $('#cfg-tecla-msg').textContent = '';
   const ctl = await window.api.lerControle();
@@ -675,6 +687,7 @@ $('#bk-importar').addEventListener('click', async () => {
   if (r.ok) { dados = r.dados; aplicarVisual(); desenharTudo(); $('#cfg').close(); alert('Backup restaurado.'); }
   else alert('Não consegui ler esse arquivo. Escolha um backup salvo por este programa.');
 });
+$('#cfg-abertura').addEventListener('change', async e => { e.target.checked = await window.api.salvarAbertura(e.target.checked); });
 $('#cfg-inicio').addEventListener('change', async e => { e.target.checked = await window.api.salvarInicio(e.target.checked); });
 // ---------- Atalho do teclado ----------
 const nomeTecla = a => a.replace(/Control/g, 'Ctrl').replace(/Super/g, 'Win').replace(/\+/g, ' + ');
@@ -1125,3 +1138,54 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') abrirVisor(visorI - 1);
   else if (e.key === 'ArrowRight') abrirVisor(visorI + 1);
 });
+
+
+// ---------- Buscar capa e fundo pelo nome ----------
+let dcJogo = null, dcTimer = null;
+function abrirBuscaCapa(j) {
+  dcJogo = j.id;
+  $('#dc-q').value = j.nome;
+  $('#dlg-capa').showModal();
+  $('#dc-q').select();
+  pesquisarCapa(j.nome);
+}
+async function pesquisarCapa(q) {
+  const lista = $('#dc-lista');
+  if (q.trim().length < 2) { lista.replaceChildren(); return; }
+  lista.replaceChildren(el('p', 'sem', 'Procurando…'));
+  const r = await window.api.pesquisarCapa(q);
+  if ($('#dc-q').value.trim() !== q.trim()) return;
+  lista.replaceChildren();
+  if (!r.length) { lista.append(el('p', 'sem', 'Nada encontrado com esse nome. Tente escrever de outro jeito, ou use "Capa do PC" para escolher uma imagem sua.')); return; }
+  for (const it of r) {
+    const b = el('button', 'dc-item'); b.dataset.app = it.id;
+    const im = el('i'); im.style.backgroundImage = `url("${url(it.imagem)}")`;
+    b.append(im, el('span', '', it.nome)); lista.append(b);
+  }
+}
+$('#dc-q').addEventListener('input', e => { clearTimeout(dcTimer); const q = e.target.value; dcTimer = setTimeout(() => pesquisarCapa(q), 400); });
+$('#dc-fechar').addEventListener('click', () => $('#dlg-capa').close());
+$('#dc-lista').addEventListener('click', async e => {
+  const b = e.target.closest('.dc-item'); if (!b || !dcJogo) return;
+  $('#dc-lista').classList.add('aplicando'); b.classList.add('on');
+  dados = await window.api.aplicarCapa(dcJogo, b.dataset.app);
+  $('#dc-lista').classList.remove('aplicando');
+  $('#dlg-capa').close();
+  desenharTudo();
+});
+
+// ---------- Animação de abertura ----------
+(async () => {
+  const ab = $('#abertura');
+  const fim = () => { if (ab.classList.contains('fim')) return; ab.classList.add('fim'); setTimeout(() => ab.remove(), 700); };
+  const ligada = await window.api.lerAbertura();
+  if (!ligada || semMovimento()) { fim(); return; }
+  const tocar = () => {
+    ab.classList.add('tocar');
+    setTimeout(() => ab.classList.add('sumir'), 2900);
+    setTimeout(fim, 3400);
+  };
+  ['click', 'keydown'].forEach(ev => window.addEventListener(ev, fim, { once: true }));
+  if (document.visibilityState === 'visible') tocar();
+  else document.addEventListener('visibilitychange', function v() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', v); tocar(); } });
+})();

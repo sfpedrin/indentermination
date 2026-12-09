@@ -577,3 +577,49 @@ body.com-arte #tj-meta,body.com-arte #tl-meta{text-shadow:0 1px 8px rgba(0,0,0,.
 body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55) 0%,rgba(4,5,9,.1) 45%,transparent 70%),linear-gradient(180deg,rgba(4,5,9,.05) 0%,rgba(4,5,9,.2) 35%,rgba(4,5,9,.72) 68%,rgba(4,5,9,.86))}
 /* Capas lisas: sem selo da loja e sem tempo jogado (isso fica na tela do jogo) */
 .poster .chip,.jogo .tempo{display:none!important}
+
+
+/* ---------- Abertura: olhos que acendem no escuro e piscam ---------- */
+#abertura{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center;transition:opacity .7s ease}
+#abertura.fim{opacity:0;pointer-events:none}
+.olhos{width:min(58vw,860px);overflow:visible}
+.olho{transform-box:fill-box;transform-origin:50% 60%;opacity:0}
+.olho .halo{fill:#c04dff;opacity:.85}
+.olho .iris{fill:url(#ol-luz)}
+.olho .pupila{fill:#14031f;transform-box:fill-box;transform-origin:center}
+#abertura.tocar .olho{animation:ol-abrir .8s cubic-bezier(.2,.8,.2,1) .55s forwards}
+#abertura.tocar .olho.dir{animation:ol-abrir .8s cubic-bezier(.2,.8,.2,1) .55s forwards,ol-piscar .42s ease-in-out 1.85s}
+#abertura.tocar .halo{animation:ol-pulsar 1.6s ease-in-out .9s infinite alternate}
+#abertura.tocar .pupila{animation:ol-olhar 1.4s cubic-bezier(.4,0,.2,1) 1.2s both}
+#abertura.sumir .olhos{animation:ol-sumir .5s ease-in forwards}
+@keyframes ol-abrir{0%{opacity:0;transform:scaleY(.04)}60%{opacity:1}100%{opacity:1;transform:scaleY(1)}}
+@keyframes ol-piscar{0%,100%{transform:scaleY(1)}40%,58%{transform:scaleY(.05)}}
+@keyframes ol-pulsar{from{opacity:.55}to{opacity:1}}
+@keyframes ol-olhar{0%{transform:translateX(0)}35%{transform:translateX(-7px)}70%,100%{transform:translateX(4px) scaleY(.9)}}
+@keyframes ol-sumir{to{opacity:0;transform:scale(.92);filter:blur(6px)}}
+
+/* ---------- Capa desenhada para jogos sem arte ---------- */
+.poster.gerada{background:
+  radial-gradient(120% 80% at 20% 0%,hsl(var(--h) 85% 62% / .55),transparent 60%),
+  radial-gradient(90% 70% at 100% 100%,hsl(calc(var(--h) + 60) 80% 50% / .5),transparent 60%),
+  linear-gradient(160deg,hsl(var(--h) 55% 24%),hsl(calc(var(--h) + 40) 60% 10%))}
+.poster.gerada b{opacity:.18;font-size:150px;left:auto;right:-8px;bottom:-26px}
+.pg-ico{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:38%;aspect-ratio:1;border-radius:26%;display:grid;place-items:center;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 14px 30px -12px rgba(0,0,0,.7)}
+.pg-ico i{width:56%;aspect-ratio:1;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.pg-nome{position:absolute;left:12px;right:12px;bottom:14px;font-family:var(--titulo);font-stretch:75%;font-weight:700;font-size:clamp(15px,calc(var(--tam) * .13),26px);line-height:1.05;color:#fff;
+  text-shadow:0 2px 12px rgba(0,0,0,.45);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+#grade.lista .pg-ico,#grade.lista .pg-nome{display:none}
+#tj-poster.gerada .pg-nome{font-size:22px}
+
+/* ---------- Diálogo de buscar capa ---------- */
+#dlg-capa{width:640px}
+#dlg-capa #dc-q{width:100%;margin:14px 0;padding:11px 14px;font:inherit}
+.dc-lista{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:52vh;overflow:auto;padding:2px}
+.dc-lista>p{grid-column:1/-1}
+.dc-item{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:7px;padding:8px;border-radius:14px;background:var(--leve);border:1px solid var(--borda-vidro);transition:border-color .2s,transform .25s var(--mola),background .2s}
+.dc-item i{aspect-ratio:460/215;border-radius:9px;background-size:cover;background-position:center;background-color:var(--leve2)}
+.dc-item span{font-size:13px;font-weight:600;line-height:1.25;padding:0 2px}
+.dc-item:hover,.dc-item:focus-visible{border-color:var(--acento);transform:translateY(-2px);background:var(--leve2)}
+.dc-lista.aplicando .dc-item:not(.on){opacity:.4;pointer-events:none}
+.dc-item.on{border-color:var(--acento);box-shadow:0 0 0 2px var(--acento)}

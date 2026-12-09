@@ -142,8 +142,8 @@ async function json(url, headers = {}) {
   try { const r = await fetch(url, { headers: { ...UA, ...headers } }); return r.ok ? await r.json() : null; } catch { return null; }
 }
 
-async function capaSteam(j) {
-  const id = j.steamAppId, base = `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/`;
+async function capaSteam(j, id = j.steamAppId) {
+  const base = `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/`;
   if (!j.capa) {
     const f = path.join(pastaCapas(), `${j.id}.jpg`);
     if (await baixar(base + 'library_600x900.jpg', f) || await baixar(base + 'header.jpg', f)) j.capa = f;
@@ -185,19 +185,41 @@ async function capaGrid(j, chave) {
     if (u && await baixar(u, f)) j.hero = f;
   }
 }
+// Jogos adicionados na mão: ícone do programa e capa achada pelo nome na Steam.
+const chaveNome = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[™®©]/g, '')
+  .replace(/\b(launcher|the|edition|pc)\b/g, '').replace(/[^a-z0-9]/g, '');
+async function steamPorNome(nome) {
+  const r = await json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(String(nome).slice(0, 80))}&cc=br&l=portuguese`);
+  const alvo = chaveNome(nome);
+  const it = ((r && r.items) || []).find(x => x.type === 'app' && alvo && chaveNome(x.name) === alvo);
+  return it ? it.id : null;
+}
+async function iconeDoPrograma(j) {
+  try {
+    const ic = await app.getFileIcon(j.lancar.alvo, { size: 'large' });
+    if (ic.isEmpty()) return;
+    fs.mkdirSync(pastaCapas(), { recursive: true });
+    const f = path.join(pastaCapas(), `${j.id}-icone.png`);
+    fs.writeFileSync(f, ic.toPNG());
+    j.icone = f;
+  } catch {}
+}
 let buscando = false;
 async function buscarCapas() {
   if (buscando) return;
   buscando = true;
   try {
     for (const j of [...dados.jogos]) {
+      if (j.manual && !j.icone && j.lancar && j.lancar.alvo && fs.existsSync(j.lancar.alvo)) { await iconeDoPrograma(j); salvar(); avisar(); }
       if (j.capaPropria) continue;
-      const precisa = !j.capa || !j.hero || (j.steamAppId && !j.descricao);
+      const precisa = !j.capa || !j.hero || ((j.steamAppId || j.steamRef) && !j.descricao);
       if (!precisa) continue;
       if (j.capaTentada && Date.now() - j.capaTentada < 7 * 86400000) continue;
       const chave = dados.config.sgdbKey;
-      if (!j.steamAppId && !chave) continue; // sem chave, as outras lojas esperam
-      if (j.steamAppId) await capaSteam(j);
+      if (j.manual && !j.steamAppId && !j.steamRef && !j.steamRefTentado) { j.steamRefTentado = true; const sid = await steamPorNome(j.nome); if (sid) j.steamRef = sid; }
+      const ref = j.steamAppId || j.steamRef;
+      if (!ref && !chave) { if (j.manual) { j.capaTentada = Date.now(); salvar(); } continue; } // sem chave, as outras lojas esperam
+      if (ref) await capaSteam(j, ref);
       if (chave && (!j.capa || !j.hero)) await capaGrid(j, chave);
       j.capaTentada = Date.now();
       salvar(); avisar();
@@ -226,6 +248,38 @@ ipcMain.handle('jogo:capa-propria', async (_e, id) => {
   salvar();
   return dados;
 });
+
+// Buscar capa e fundo pelo nome (qualquer jogo da Steam) e escolher fundo do PC.
+ipcMain.handle('capa:pesquisar', async (_e, termo) => {
+  const q = String(termo || '').trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const r = await json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=br&l=portuguese`);
+  return ((r && r.items) || []).filter(x => x.type === 'app' && !/(soundtrack|bostb|artbook|wallpaper)/i.test(x.name)).slice(0, 12).map(x => ({ id: x.id, nome: x.name, imagem: `https://cdn.cloudflare.steamstatic.com/steam/apps/${x.id}/header.jpg` }));
+});
+ipcMain.handle('capa:aplicar', async (_e, id, appid) => {
+  const j = achar(id);
+  if (!j || !/^\d+$/.test(String(appid))) return dados;
+  j.steamRef = Number(appid);
+  delete j.capa; delete j.hero; delete j.capaPropria; delete j.heroProprio; delete j.descricao;
+  await capaSteam(j, j.steamRef);
+  j.capaTentada = Date.now();
+  salvar();
+  return dados;
+});
+ipcMain.handle('jogo:fundo-proprio', async (_e, id) => {
+  const j = achar(id);
+  if (!j) return dados;
+  const r = await dialog.showOpenDialog(win, { title: 'Escolha a imagem de fundo', filters: [{ name: 'Imagem', extensions: ['jpg', 'jpeg', 'png', 'webp'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return dados;
+  const f = path.join(pastaCapas(), `${j.id}-fundo-${Date.now()}${path.extname(r.filePaths[0]).toLowerCase()}`);
+  fs.mkdirSync(pastaCapas(), { recursive: true });
+  fs.copyFileSync(r.filePaths[0], f);
+  j.hero = f; j.heroProprio = true;
+  salvar();
+  return dados;
+});
+ipcMain.handle('abertura:ler', () => dados.config.semAbertura !== true);
+ipcMain.handle('abertura:salvar', (_e, v) => { dados.config.semAbertura = !v; salvar(); return !!v; });
 
 // ---- Aparência (visual personalizado, guardado no PC) ----
 const VIS = ['tema', 'acento', 'fonte', 'cantos', 'tamanho', 'layout', 'faixa', 'fundoImagem'];
@@ -362,6 +416,7 @@ const segundoPlano = () => !!((dados.config.atalhoControle && dados.config.atalh
 function mostrarJanela() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
+  if (!win.jaMaximizada) { win.maximize(); win.jaMaximizada = true; }
   win.show();
   win.setAlwaysOnTop(true); win.focus(); win.setAlwaysOnTop(false); // garante ficar na frente de um jogo
 }
@@ -982,6 +1037,7 @@ ipcMain.handle('jogo:adicionar', async () => {
   if (repetidos.length) partes.push(`Já estava na biblioteca: ${repetidos.join(', ')}.`);
   if (falhas.length) partes.push(`Atalho sem programa válido: ${falhas.join(', ')}.`);
   if (partes.length) avisarUsuario(partes.join(' '));
+  if (novos.length) buscarCapas();
   return dados;
 });
 
@@ -1032,7 +1088,7 @@ app.whenReady().then(() => {
   if (dados.config.iniciarComWindows) app.setLoginItemSettings(opcoesInicio(true)); // renova o registro com o modo escondido
   const escondido = process.argv.includes('--oculto') && segundoPlano();
   win = new BrowserWindow({
-    show: !escondido,
+    show: false,
     icon: path.join(__dirname, 'icone.png'),
     width: 1440, height: 900, minWidth: 980, minHeight: 640,
     backgroundColor: '#06070c', title: 'Ludoteca', autoHideMenuBar: true,
@@ -1041,6 +1097,8 @@ app.whenReady().then(() => {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  // Sempre abre maximizada (primeira vez e quando liga com o Windows).
+  win.once('ready-to-show', () => { if (!escondido) { win.maximize(); win.jaMaximizada = true; win.show(); } });
   // Com o atalho do controle ligado, fechar a janela só esconde o programa (ele continua escutando).
   win.on('close', e => {
     if (!saindo && segundoPlano()) { e.preventDefault(); win.hide(); }
