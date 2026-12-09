@@ -142,15 +142,29 @@ async function json(url, headers = {}) {
   try { const r = await fetch(url, { headers: { ...UA, ...headers } }); return r.ok ? await r.json() : null; } catch { return null; }
 }
 
+// Jogos novos da Steam guardam a capa em pastas com código; esta consulta diz o endereço certo.
+async function artesSteam(id) {
+  const q = encodeURIComponent(JSON.stringify({ ids: [{ appid: Number(id) }], context: { language: 'brazilian', country_code: 'BR' }, data_request: { include_assets: true } }));
+  const r = await json(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${q}`);
+  const a = r && r.response && r.response.store_items && r.response.store_items[0] && r.response.store_items[0].assets;
+  if (!a || !a.asset_url_format) return {};
+  const u = n => n ? 'https://shared.akamai.steamstatic.com/store_item_assets/' + a.asset_url_format.replace('${FILENAME}', n) : null;
+  return { capa: u(a.library_capsule_2x || a.library_capsule), hero: u(a.library_hero) };
+}
+const vertical = f => { try { const s = nativeImage.createFromPath(f).getSize(); return s.height > s.width; } catch { return false; } };
 async function capaSteam(j, id = j.steamAppId) {
   const base = `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/`;
+  let artes = null;
+  const novas = async () => artes || (artes = await artesSteam(id));
   if (!j.capa) {
     const f = path.join(pastaCapas(), `${j.id}.jpg`);
-    if (await baixar(base + 'library_600x900.jpg', f) || await baixar(base + 'header.jpg', f)) j.capa = f;
+    if (await baixar(base + 'library_600x900.jpg', f)) j.capa = f;
+    else { const a = await novas(); if (a.capa && await baixar(a.capa, f)) j.capa = f; else if (await baixar(base + 'header.jpg', f)) j.capa = f; }
   }
   if (!j.hero) {
     const f = path.join(pastaCapas(), `${j.id}-hero.jpg`);
     if (await baixar(base + 'library_hero.jpg', f)) j.hero = f;
+    else { const a = await novas(); if (a.hero && await baixar(a.hero, f)) j.hero = f; }
   }
   if (!j.descricao || !j.capa) {
     const r = await json(`https://store.steampowered.com/api/appdetails?appids=${id}&l=brazilian`);
@@ -1076,6 +1090,10 @@ ipcMain.handle('inicio:salvar', (_e, abrir) => {
 app.whenReady().then(() => {
   backupDiario();
   dados = carregarArquivo();
+  if (!dados.config.migradoCapasLargas) { // capas deitadas (imagem de cabeçalho) ganham nova busca pela capa em pé
+    for (const j of dados.jogos) if (j.capa && !j.capaPropria && (j.steamAppId || j.steamRef) && fs.existsSync(j.capa) && !vertical(j.capa)) { delete j.capa; delete j.capaTentada; }
+    dados.config.migradoCapasLargas = true; salvar();
+  }
   if (!dados.config.migradoAurora) { // visual novo: quem usava o tema padrão antigo passa para o Aurora
     const v = dados.config.visual = dados.config.visual || {};
     if (!v.tema || v.tema === 'meia-noite') { v.tema = 'aurora'; delete v.acento; }

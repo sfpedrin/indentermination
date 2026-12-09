@@ -660,3 +660,10 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 .dc-item:hover,.dc-item:focus-visible{border-color:var(--acento);transform:translateY(-2px);background:var(--leve2)}
 .dc-lista.aplicando .dc-item:not(.on){opacity:.4;pointer-events:none}
 .dc-item.on{border-color:var(--acento);box-shadow:0 0 0 2px var(--acento)}
+
+/* Folga no topo da vitrine: a capa sobe ao passar o mouse sem ser cortada pela barra */
+#grade{padding-top:18px}
+/* Capa deitada */
+.poster.larga{background-size:cover;background-position:center}
+.poster.larga::after{content:"";position:absolute;inset:0;backdrop-filter:blur(14px) brightness(.55);background:none;z-index:0}
+.larga-frente{position:absolute;inset:0;z-index:1;background-size:contain;background-repeat:no-repeat;background-position:center}

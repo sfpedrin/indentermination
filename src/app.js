@@ -180,13 +180,22 @@ function capaGerada(p, j) {
   if (j.icone) { const t = el('span', 'pg-ico'); const i = el('i'); i.style.backgroundImage = `url("${url(j.icone)}")`; t.append(i); p.append(t); }
   p.append(el('span', 'pg-nome', j.nome));
 }
+// Capa deitada (de outra loja ou imagem sua): mostra inteira, com a mesma imagem desfocada preenchendo o fundo.
+const larguras = new Map();
+function marcarLarga(p, src) {
+  const aplicar = larga => { if (!larga) return; p.classList.add('larga'); const f = el('i', 'larga-frente'); f.style.backgroundImage = p.style.backgroundImage; p.prepend(f); };
+  if (larguras.has(src)) return aplicar(larguras.get(src));
+  const im = new Image();
+  im.onload = () => { const l = im.naturalWidth > im.naturalHeight * 1.05; larguras.set(src, l); aplicar(l); };
+  im.src = url(src);
+}
 function criarCard(j) {
   const c = el('div', 'jogo' + (j.naoInstalado ? ' nao-inst' : ''));
   c.tabIndex = 0;
   c.dataset.id = j.id;
   c.style.setProperty('--h', matiz(j.nome));
   const p = el('div', 'poster' + (j.capa ? ' com-capa' : ''));
-  if (j.capa) p.style.backgroundImage = `url("${url(j.capa)}")`;
+  if (j.capa) { p.style.backgroundImage = `url("${url(j.capa)}")`; marcarLarga(p, j.capa); }
   p.append(el('span', 'chip', j.naoInstalado ? j.loja + ' · não instalado' : j.loja), el('b', '', sigla(j.nome)));
   if (!j.capa) capaGerada(p, j);
   if (j.favorito) p.append(el('span', 'estrela', '★'));
