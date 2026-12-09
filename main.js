@@ -40,6 +40,22 @@ function atualizar() {
         lancar: { tipo: 'url', alvo: 'steam://install/' + g.appid }, segundosSteam: g.min * 60, ultimaSteam: (g.ultima || 0) * 1000 });
     }
   }
+  // Jogos da conta Xbox (histórico de jogos da conta, inclui Game Pass).
+  const cx = dados.config.contas && dados.config.contas.xbox;
+  if (cx && Array.isArray(cx.jogos)) {
+    for (const g of cx.jogos) {
+      const id = 'xbox-' + g.titleId;
+      if (!g.nome || IGNORAR.test(g.nome)) continue;
+      const antigo = antigos.get(id) || {};
+      const inst = g.instalado;
+      lista.push({ ...antigo, id, nome: g.nome, loja: 'Xbox', pasta: inst ? inst.pasta : '', naoInstalado: !inst,
+        capa: antigo.capaPropria ? antigo.capa : (g.imagem || antigo.capa), hero: antigo.hero || g.imagem,
+        descricao: antigo.descricao || g.desc || '', desenvolvedora: antigo.desenvolvedora || g.dev || '',
+        ultimaConta: g.ultima || 0, gamePass: !!g.gamePass,
+        lancar: inst ? { tipo: 'exe', alvo: 'C:\\Windows\\explorer.exe', args: `shell:AppsFolder\\${inst.pfn}!${inst.app}`, cwd: 'C:\\Windows' }
+                     : { tipo: 'url', alvo: g.loja || 'https://www.xbox.com/pt-BR/play' } });
+    }
+  }
   // Jogos da conta GOG (entrando pelo site da GOG) que não estão instalados.
   const cg = dados.config.contas && dados.config.contas.gog;
   if (cg && Array.isArray(cg.jogos)) {
@@ -670,7 +686,7 @@ const LOJAS = {
   steam: { nome: 'Steam', login: 'https://steamcommunity.com/login/home/?goto=', dominio: 'steamcommunity.com', cookie: 'steamLoginSecure', biblioteca: 'https://steamcommunity.com/my/games/?tab=all', launcher: 'steam://open/games', lista: true },
   gog: { nome: 'GOG', login: 'https://www.gog.com/en/account', dominio: 'gog.com', cookie: 'gog-al', biblioteca: 'https://www.gog.com/pt/account', launcher: 'goggalaxy://openGalaxyClient', lista: true },
   epic: { nome: 'Epic Games', login: 'https://www.epicgames.com/id/login', dominio: 'epicgames.com', cookie: 'EPIC_SSO', biblioteca: 'https://www.epicgames.com/account/transactions', launcher: 'com.epicgames.launcher://store' },
-  xbox: { nome: 'Xbox', login: 'https://www.xbox.com/pt-BR/auth/msa?action=logIn', dominio: 'live.com', cookie: ['MSPAuth', 'MSPProf'], biblioteca: 'https://www.xbox.com/pt-BR/play', launcher: 'xbox://' },
+  xbox: { nome: 'Xbox', login: 'https://www.xbox.com/pt-BR/auth/msa?action=logIn', dominio: 'live.com', cookie: ['MSPAuth', 'MSPProf'], biblioteca: 'https://www.xbox.com/pt-BR/play', launcher: 'xbox://', lista: true },
   amazon: { nome: 'Amazon Games', login: 'https://luna.amazon.com/claims/home', dominio: 'amazon.com', cookie: 'at-main', biblioteca: 'https://luna.amazon.com/claims/home', launcher: 'amazon-games://' },
   ea: { nome: 'EA App', login: 'https://www.ea.com/login', dominio: 'ea.com', biblioteca: 'https://myaccount.ea.com/', launcher: 'origin2://' },
   ubisoft: { nome: 'Ubisoft Connect', login: 'https://account.ubisoft.com/pt-BR/login', dominio: 'ubisoft.com', biblioteca: 'https://account.ubisoft.com/', launcher: 'uplay://' }
@@ -731,6 +747,50 @@ async function steamPeloLogin() {
   if (!d || !Array.isArray(d.rgGames)) return { erro: 'ler', id };
   return { id, nome: d.strProfileName || '', jogos: d.rgGames.map(g => ({ appid: g.appid, nome: g.name, min: g.playtime_forever || 0, ultima: g.rtime_last_played || 0 })) };
 }
+async function tokenXbox(renovar) {
+  const ses = sessaoDe('xbox');
+  const pegar = async () => {
+    const c = (await ses.cookies.get({}).catch(() => [])).find(x => x.name === 'XBXXtkhttp%3A%2F%2Fxboxlive.com');
+    if (!c) return null;
+    try { const td = JSON.parse(decodeURIComponent(c.value)).tokenData; return td && td.token && Date.parse(td.expiration) > Date.now() + 60000 ? td : null; } catch { return null; }
+  };
+  let td = await pegar();
+  if (!td || renovar) {
+    // Abrir o Xbox na web (escondido) renova o acesso da conta.
+    await lerPagina('xbox', 'https://www.xbox.com/pt-BR/play', 'new Promise(r => setTimeout(() => r(1), 9000))', 30000);
+    td = await pegar();
+  }
+  return td;
+}
+function xboxInstalados(pfns) {
+  return new Promise(res => {
+    if (!pfns.length) return res({});
+    const cmd = "$pf = $env:BJ_PFN -split ';'; Get-AppxPackage | Where-Object { $pf -contains $_.PackageFamilyName } | ForEach-Object { try { $a = @((Get-AppxPackageManifest $_).Package.Applications.Application)[0].Id; \"$($_.PackageFamilyName)|$a|$($_.InstallLocation)\" } catch {} }";
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, env: { ...process.env, BJ_PFN: pfns.join(';') }, maxBuffer: 4e6 }, (e, out) => {
+      const r = {};
+      for (const l of String(out || '').split(/\r?\n/)) { const [pfn, app, pasta] = l.split('|'); if (pfn && app) r[pfn] = { pfn, app, pasta: pasta || '' }; }
+      res(r);
+    });
+  });
+}
+async function xboxPeloLogin() {
+  const td = await tokenXbox(false);
+  if (!td) return { erro: 'sair' };
+  const r = await fetch(`https://titlehub.xboxlive.com/users/xuid(${td.userXuid})/titles/titlehistory/decoration/image,detail`, {
+    headers: { Authorization: `XBL3.0 x=${td.userHash};${td.token}`, 'x-xbl-contract-version': '2', 'Accept-Language': 'pt-BR', Accept: 'application/json' }
+  }).catch(() => null);
+  if (!r || !r.ok) return { erro: r && r.status === 401 ? 'sair' : 'rede' };
+  const titulos = ((await r.json().catch(() => ({}))).titles || []).filter(t => t.type === 'Game' && (t.devices || []).includes('PC') || t.type === 'Game');
+  const inst = await xboxInstalados(titulos.map(t => t.pfn).filter(Boolean));
+  const https = u => u ? String(u).replace(/^http:/, 'https:') : '';
+  return { nome: td.userGamertag || '', jogos: titulos.map(t => ({
+    titleId: String(t.titleId), nome: t.name, imagem: https(t.displayImage),
+    desc: (t.detail && t.detail.shortDescription) || '', dev: (t.detail && t.detail.developerName) || '',
+    ultima: t.titleHistory && t.titleHistory.lastTimePlayed ? Date.parse(t.titleHistory.lastTimePlayed) : 0,
+    gamePass: !!(t.gamePass && t.gamePass.isGamePass), instalado: t.pfn ? inst[t.pfn] || null : null,
+    loja: t.bingId ? `ms-windows-store://pdp/?productid=${t.bingId}` : ''
+  })) };
+}
 async function gogPeloLogin() {
   const base = 'https://embed.gog.com/account/getFilteredProducts?mediaType=1&page=';
   const p1 = await lerJson('gog', base + 1);
@@ -753,6 +813,10 @@ async function sincronizarConta(loja) {
     if (r.erro && antiga && antiga.chave) { const k = await consultarSteam(antiga.chave, antiga.id); r = k.erro ? r : { id: antiga.id, nome: antiga.nome, jogos: k.jogos }; }
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
     contas.steam = { ...(antiga || {}), id: r.id, nome: r.nome || (antiga && antiga.nome) || '', jogos: r.jogos, quando: Date.now(), conectado: true };
+  } else if (loja === 'xbox') {
+    const r = await xboxPeloLogin();
+    if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+    contas.xbox = { nome: r.nome, jogos: r.jogos, quando: Date.now(), conectado: true };
   } else if (loja === 'gog') {
     const r = await gogPeloLogin();
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
@@ -801,7 +865,7 @@ let contasRevisadas = false;
 function revisarContas() {
   if (contasRevisadas) return; contasRevisadas = true;
   setTimeout(async () => {
-    for (const loja of ['steam', 'gog']) {
+    for (const loja of ['steam', 'gog', 'xbox']) {
       const c = dados.config.contas && dados.config.contas[loja];
       if (c && Date.now() - (c.quando || 0) > 12 * 3600e3) await sincronizarConta(loja).catch(() => {});
     }
