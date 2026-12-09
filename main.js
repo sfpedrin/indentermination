@@ -552,9 +552,16 @@ ipcMain.handle('atualizacao:instalar', async () => {
     await new Promise(res => out.end(res));
     const soma = hash.digest('hex');
     if (v.digest && v.digest.startsWith('sha256:') && v.digest.slice(7).toLowerCase() !== soma) { fs.rmSync(destino, { force: true }); return { ok: false, motivo: 'O arquivo baixado não confere com o original. Nada foi instalado.' }; }
-    // Instala em silêncio por cima da versão atual e abre o programa de novo.
-    const ps = `Start-Process -FilePath $env:BJ_INST -ArgumentList '/S' -Wait; Start-Process -FilePath $env:BJ_EXE`;
-    spawn('powershell', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, BJ_INST: destino, BJ_EXE: process.execPath } }).unref();
+    // Um pequeno script (fora do programa) espera a Ludoteca fechar, instala em silêncio por cima e abre de novo.
+    const roteiro = path.join(app.getPath('temp'), 'ludoteca-atualizar.ps1');
+    fs.writeFileSync(roteiro, [
+      `Wait-Process -Id ${process.pid} -Timeout 60 -ErrorAction SilentlyContinue`,
+      'Start-Sleep -Seconds 1',
+      `Start-Process -FilePath '${destino.replace(/'/g, "''")}' -ArgumentList '/S' -Wait`,
+      `Start-Process -FilePath '${process.execPath.replace(/'/g, "''")}'`
+    ].join('\r\n'), 'utf8');
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+      `Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${roteiro.replace(/'/g, "''")}'`], { windowsHide: true }, () => {});
     setTimeout(() => { saindo = true; app.quit(); }, 400);
     return { ok: true };
   } catch (e) { return { ok: false, motivo: 'Falhou: ' + e.message }; }
