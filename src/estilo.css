@@ -579,24 +579,66 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 .poster .chip,.jogo .tempo{display:none!important}
 
 
-/* ---------- Abertura: olhos que acendem no escuro e piscam ---------- */
-#abertura{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center;transition:opacity .7s ease}
+/* ---------- Abertura: olhos que acendem no escuro, olham e piscam (≈5 s) ---------- */
+#abertura{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center;overflow:hidden;transition:opacity .8s ease}
 #abertura.fim{opacity:0;pointer-events:none}
-.olhos{width:min(58vw,860px);overflow:visible}
-.olho{transform-box:fill-box;transform-origin:50% 60%;opacity:0}
-.olho .halo{fill:#c04dff;opacity:.85}
+.olhos{position:relative;width:min(58vw,860px);overflow:visible}
+.ab-aura{position:absolute;left:50%;top:50%;width:min(80vw,1100px);aspect-ratio:2.4;transform:translate(-50%,-50%) scale(.6);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(150,50,255,.22),rgba(90,20,170,.08) 55%,transparent);filter:blur(30px);opacity:0}
+.ab-poeira{position:absolute;inset:0;pointer-events:none}
+.ab-poeira i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#d88bff;box-shadow:0 0 8px #b04dff;opacity:0}
+.olho{transform-box:fill-box;transform-origin:50% 62%;opacity:0}
+.palpebra{transform-box:fill-box;transform-origin:50% 62%}
+.olho .halo{fill:#b84bff;opacity:.8}
 .olho .iris{fill:url(#ol-luz)}
-.olho .pupila{fill:#14031f;transform-box:fill-box;transform-origin:center}
-#abertura.tocar .olho{animation:ol-abrir .8s cubic-bezier(.2,.8,.2,1) .55s forwards}
-#abertura.tocar .olho.dir{animation:ol-abrir .8s cubic-bezier(.2,.8,.2,1) .55s forwards,ol-piscar .42s ease-in-out 1.85s}
-#abertura.tocar .halo{animation:ol-pulsar 1.6s ease-in-out .9s infinite alternate}
-#abertura.tocar .pupila{animation:ol-olhar 1.4s cubic-bezier(.4,0,.2,1) 1.2s both}
-#abertura.sumir .olhos{animation:ol-sumir .5s ease-in forwards}
-@keyframes ol-abrir{0%{opacity:0;transform:scaleY(.04)}60%{opacity:1}100%{opacity:1;transform:scaleY(1)}}
-@keyframes ol-piscar{0%,100%{transform:scaleY(1)}40%,58%{transform:scaleY(.05)}}
-@keyframes ol-pulsar{from{opacity:.55}to{opacity:1}}
-@keyframes ol-olhar{0%{transform:translateX(0)}35%{transform:translateX(-7px)}70%,100%{transform:translateX(4px) scaleY(.9)}}
-@keyframes ol-sumir{to{opacity:0;transform:scale(.92);filter:blur(6px)}}
+.olho .borda{fill:none;stroke:#ffe9fb;stroke-width:2;stroke-linecap:round;opacity:.55}
+.olho .anel{fill:url(#ol-anel);opacity:.9}
+.olho .pupila{transform-box:fill-box;transform-origin:center}
+.olho .pupila ellipse{fill:#12021c}
+.olho .brilho{fill:#fff;opacity:.85}
+
+/* linha do tempo */
+#abertura.tocar .ab-aura{animation:ab-aura 1.6s ease-out .5s forwards,ab-respirar 3s ease-in-out 2.1s infinite alternate}
+#abertura.tocar .ab-poeira i{animation:ab-poeira var(--d) ease-in-out var(--a) infinite}
+#abertura.tocar .olhos{animation:ab-flutuar 3.2s ease-in-out 1.4s infinite alternate}
+#abertura.tocar .olho{animation:ol-abrir 1.15s cubic-bezier(.16,.84,.3,1) .7s forwards}
+#abertura.tocar .halo{animation:ol-pulsar 1.8s ease-in-out 1.6s infinite alternate}
+#abertura.tocar .pupila{animation:ol-olhar 2s cubic-bezier(.45,0,.25,1) 1.75s both}
+/* piscada: fecha rápido com aceleração, segura um instante e abre devagar com leve rebote */
+#abertura.tocar .dir .palpebra{animation:ol-piscar .82s linear 3.05s both}
+/* o outro olho aperta um pouco junto, como numa piscadela de verdade */
+#abertura.tocar .esq .palpebra{animation:ol-apertar .82s linear 3.05s both}
+#abertura.tocar .dir .brilho{animation:ol-brilho .82s linear 3.05s both}
+#abertura.sumir .olhos{animation:ol-sumir .7s cubic-bezier(.5,0,.75,0) forwards}
+#abertura.sumir .ab-aura{animation:ol-sumir .7s ease-in forwards}
+
+@keyframes ab-aura{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes ab-respirar{from{opacity:.75}to{opacity:1}}
+@keyframes ab-poeira{0%{opacity:0;transform:translate(0,0)}25%{opacity:.7}100%{opacity:0;transform:translate(var(--x),-70px)}}
+@keyframes ab-flutuar{from{transform:translateY(0)}to{transform:translateY(-7px)}}
+@keyframes ol-abrir{
+  0%{opacity:0;transform:scaleY(.02) scaleX(.86);filter:blur(5px)}
+  35%{opacity:1;transform:scaleY(.12) scaleX(.96);filter:blur(1.5px)}
+  78%{transform:scaleY(1.05) scaleX(1);filter:blur(0)}
+  100%{opacity:1;transform:scaleY(1) scaleX(1);filter:blur(0)}}
+@keyframes ol-pulsar{from{opacity:.55}to{opacity:.95}}
+@keyframes ol-olhar{
+  0%{transform:translateX(0)}
+  28%,44%{transform:translateX(-9px)}
+  72%,86%{transform:translateX(6px)}
+  100%{transform:translateX(0) scaleX(.82)}}
+@keyframes ol-piscar{
+  0%{transform:scaleY(1);animation-timing-function:cubic-bezier(.55,0,.9,.4)}
+  26%{transform:scaleY(.04) scaleX(1.03);animation-timing-function:linear}
+  38%{transform:scaleY(.04) scaleX(1.03);animation-timing-function:cubic-bezier(.15,.6,.35,1)}
+  80%{transform:scaleY(1.06) scaleX(.995);animation-timing-function:ease-in-out}
+  100%{transform:scaleY(1)}}
+@keyframes ol-apertar{
+  0%{transform:scaleY(1);animation-timing-function:cubic-bezier(.5,0,.8,.5)}
+  28%,40%{transform:scaleY(.8) translateY(2px);animation-timing-function:cubic-bezier(.2,.6,.35,1)}
+  100%{transform:scaleY(1)}}
+@keyframes ol-brilho{0%,100%{opacity:.85}20%,45%{opacity:0}}
+@keyframes ol-sumir{to{opacity:0;transform:scale(.94) translateY(4px);filter:blur(8px)}}
 
 /* ---------- Capa desenhada para jogos sem arte ---------- */
 .poster.gerada{background:

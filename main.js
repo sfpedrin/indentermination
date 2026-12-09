@@ -1063,7 +1063,7 @@ app.on('second-instance', () => mostrarJanela());
 
 // ---- Iniciar com o Windows ----
 const opcoesInicio = abrir => ({ openAtLogin: abrir, path: process.execPath, args: app.isPackaged ? ['--oculto'] : [app.getAppPath(), '--oculto'] });
-ipcMain.handle('janela:cores', (_e, simbolo) => { try { win.setTitleBarOverlay({ color: 'rgba(0,0,0,0)', symbolColor: /^#[0-9a-f]{6}$/i.test(simbolo) ? simbolo : '#e9e9f2', height: 38 }); } catch {} });
+ipcMain.handle('janela:cores', (_e, simbolo) => { try { win.setTitleBarOverlay({ color: 'rgba(0,0,0,0)', symbolColor: /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(simbolo) ? simbolo : '#e9e9f2', height: 38 }); } catch {} });
 ipcMain.handle('app:versao', () => app.getVersion());
 ipcMain.handle('inicio:ler', () => !!dados.config.iniciarComWindows);
 ipcMain.handle('inicio:salvar', (_e, abrir) => {

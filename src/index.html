@@ -8,23 +8,35 @@
 </head>
 <body>
 <div id="abertura" aria-hidden="true">
+  <div class="ab-aura"></div>
+  <div class="ab-poeira"></div>
   <svg class="olhos" viewBox="0 0 400 170" role="presentation">
     <defs>
-      <radialGradient id="ol-luz" cx="50%" cy="55%" r="60%">
-        <stop offset="0" stop-color="#fff6ff"/><stop offset=".35" stop-color="#ff8ae0"/><stop offset=".75" stop-color="#b14dff"/><stop offset="1" stop-color="#5a12b8"/>
+      <radialGradient id="ol-luz" cx="46%" cy="58%" r="62%">
+        <stop offset="0" stop-color="#fffaff"/><stop offset=".22" stop-color="#ffd2f4"/><stop offset=".5" stop-color="#ff7ddc"/><stop offset=".78" stop-color="#a845ff"/><stop offset="1" stop-color="#4b0f9e"/>
       </radialGradient>
-      <filter id="ol-halo" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="14"/></filter>
+      <radialGradient id="ol-anel" cx="50%" cy="50%" r="50%">
+        <stop offset=".55" stop-color="#ffb8ee" stop-opacity="0"/><stop offset=".8" stop-color="#ffe6fa" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6fa" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="ol-halo" x="-70%" y="-140%" width="240%" height="380%"><feGaussianBlur stdDeviation="16"/></filter>
+      <filter id="ol-suave" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="1.2"/></filter>
     </defs>
-    <g class="olho esq">
-      <path class="halo" d="M38 64 C88 46 152 62 178 100 C128 116 68 106 38 64 Z" filter="url(#ol-halo)"/>
-      <path class="iris" d="M38 64 C88 46 152 62 178 100 C128 116 68 106 38 64 Z"/>
-      <ellipse class="pupila" cx="122" cy="86" rx="5.5" ry="15"/>
-    </g>
-    <g class="olho dir">
-      <path class="halo" d="M362 64 C312 46 248 62 222 100 C272 116 332 106 362 64 Z" filter="url(#ol-halo)"/>
-      <path class="iris" d="M362 64 C312 46 248 62 222 100 C272 116 332 106 362 64 Z"/>
-      <ellipse class="pupila" cx="278" cy="86" rx="5.5" ry="15"/>
-    </g>
+    <g class="olho esq"><g class="palpebra">
+      <path class="halo" d="M36 62 C86 42 154 58 180 101 C128 118 66 108 36 62 Z" filter="url(#ol-halo)"/>
+      <path class="iris" d="M36 62 C86 42 154 58 180 101 C128 118 66 108 36 62 Z"/>
+      <path class="borda" d="M36 62 C86 42 154 58 180 101" filter="url(#ol-suave)"/>
+      <circle class="anel" cx="122" cy="85" r="24"/>
+      <g class="pupila"><ellipse cx="122" cy="85" rx="5.2" ry="16"/></g>
+      <ellipse class="brilho" cx="110" cy="74" rx="5" ry="3.2"/>
+    </g></g>
+    <g class="olho dir"><g class="palpebra">
+      <path class="halo" d="M364 62 C314 42 246 58 220 101 C272 118 334 108 364 62 Z" filter="url(#ol-halo)"/>
+      <path class="iris" d="M364 62 C314 42 246 58 220 101 C272 118 334 108 364 62 Z"/>
+      <path class="borda" d="M364 62 C314 42 246 58 220 101" filter="url(#ol-suave)"/>
+      <circle class="anel" cx="278" cy="85" r="24"/>
+      <g class="pupila"><ellipse cx="278" cy="85" rx="5.2" ry="16"/></g>
+      <ellipse class="brilho" cx="266" cy="74" rx="5" ry="3.2"/>
+    </g></g>
   </svg>
 </div>
 <div id="aurora" aria-hidden="true"><i></i><i></i><i></i><i class="grao"></i></div>

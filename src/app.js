@@ -598,7 +598,7 @@ function aplicarVisual() {
   document.body.className = document.body.className.replace(/\btema-\S+/g, '').trim();
   document.body.classList.add('tema-' + v.tema);
   document.body.classList.toggle('fundo-parado', v.movimento === 'parado');
-  if (window.api.corJanela) window.api.corJanela(tm.texto);
+  corBotoes = tm.texto; pintarBotoes(botoesVisiveis ? 1 : 0);
   r.setProperty('--titulo', FONTES[v.fonte].titulo);
   r.setProperty('--corpo', FONTES[v.fonte].corpo);
   r.setProperty('--raio', CANTOS[v.cantos][1]);
@@ -1180,12 +1180,44 @@ $('#dc-lista').addEventListener('click', async e => {
   const fim = () => { if (ab.classList.contains('fim')) return; ab.classList.add('fim'); setTimeout(() => ab.remove(), 700); };
   const ligada = await window.api.lerAbertura();
   if (!ligada || semMovimento()) { fim(); return; }
+  const po = ab.querySelector('.ab-poeira');
+  for (let k = 0; k < 18; k++) {
+    const p = el('i');
+    p.style.cssText = `left:${30 + Math.random() * 40}%;top:${38 + Math.random() * 26}%;--s:${1.5 + Math.random() * 2.5}px;--d:${3.5 + Math.random() * 3}s;--a:${.6 + Math.random() * 2.5}s;--x:${(Math.random() - .5) * 60}px`;
+    po.append(p);
+  }
   const tocar = () => {
     ab.classList.add('tocar');
-    setTimeout(() => ab.classList.add('sumir'), 2900);
-    setTimeout(fim, 3400);
+    setTimeout(() => ab.classList.add('sumir'), 4450);
+    setTimeout(fim, 5050);
   };
   ['click', 'keydown'].forEach(ev => window.addEventListener(ev, fim, { once: true }));
   if (document.visibilityState === 'visible') tocar();
   else document.addEventListener('visibilitychange', function v() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', v); tocar(); } });
 })();
+
+
+// ---------- Botões da janela (minimizar, maximizar, fechar): só aparecem com o mouse no canto ----------
+let corBotoes = '#e9e9f2', botoesVisiveis = false, alfaBotoes = 0, animBotoes = null;
+function pintarBotoes(alfa) {
+  alfaBotoes = alfa;
+  const h = Math.round(Math.max(0, Math.min(1, alfa)) * 255).toString(16).padStart(2, '0');
+  if (window.api.corJanela) window.api.corJanela(corBotoes + h);
+}
+function botoes(mostrar) {
+  if (mostrar === botoesVisiveis) return;
+  botoesVisiveis = mostrar;
+  clearInterval(animBotoes);
+  const alvo = mostrar ? 1 : 0, passo = mostrar ? .25 : -.2;
+  animBotoes = setInterval(() => {
+    const prox = alfaBotoes + passo;
+    if ((mostrar && prox >= alvo) || (!mostrar && prox <= alvo)) { pintarBotoes(alvo); clearInterval(animBotoes); }
+    else pintarBotoes(prox);
+  }, 30);
+}
+const noCanto = (x, y) => x > innerWidth - 230 && y < 64;
+document.addEventListener('mousemove', e => botoes(noCanto(e.clientX, e.clientY)));
+// Saindo pela janela por cima dos botões: continuam visíveis; saindo por outro lado: somem.
+document.documentElement.addEventListener('mouseleave', e => { if (!noCanto(e.clientX, e.clientY)) botoes(false); });
+window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) botoes(false); }, 400));
+pintarBotoes(0);
