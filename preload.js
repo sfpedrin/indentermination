@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('api', {
   carregar: () => ipcRenderer.invoke('biblioteca:carregar'),
   salvarJogo: (id, patch) => ipcRenderer.invoke('jogo:salvar', id, patch),
   jogar: id => ipcRenderer.invoke('jogo:jogar', id),
+  abrirLoja: id => ipcRenderer.invoke('jogo:loja', id),
   abrirPasta: id => ipcRenderer.invoke('jogo:pasta', id),
   adicionar: () => ipcRenderer.invoke('jogo:adicionar'),
   salvarColecoes: c => ipcRenderer.invoke('colecoes:salvar', c),

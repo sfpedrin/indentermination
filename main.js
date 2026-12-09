@@ -434,6 +434,16 @@ ipcMain.handle('jogo:jogar', async (_e, id) => {
   return dados;
 });
 
+function urlLoja(j) {
+  if (j.steamAppId && /^\d+$/.test(String(j.steamAppId))) return `https://store.steampowered.com/app/${j.steamAppId}`;
+  if (j.loja === 'Epic') return `https://store.epicgames.com/pt-BR/browse?q=${encodeURIComponent(j.nome)}&sortBy=relevancy`;
+  return null;
+}
+ipcMain.handle('jogo:loja', async (_e, id) => {
+  const j = achar(id), u = j && urlLoja(j);
+  if (u) await shell.openExternal(u); else avisarUsuario('Ainda não sei o endereço da loja deste jogo.');
+});
+
 ipcMain.handle('jogo:pasta', async (_e, id) => {
   const j = achar(id);
   if (j && j.pasta && fs.existsSync(j.pasta)) await shell.openPath(j.pasta);

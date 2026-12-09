@@ -1,6 +1,6 @@
 let dados = { jogos: [], colecoes: [] };
 let filtro = 'todos';        // todos | fav | recentes | oculto | loja:X | col:ID
-let abertoId = null;         // jogo aberto na gaveta
+let abertoId = null;         // jogo aberto na tela do jogo
 let focoId = null;           // jogo mostrado na faixa de destaque
 const $ = s => document.querySelector(s);
 
@@ -185,64 +185,103 @@ function desenharGrade() {
   $('#contagem').textContent = `${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}`;
 }
 
-function desenharTudo() { desenharMenu(); desenharDestaque(); desenharGrade(); if (abertoId) desenharGaveta(); }
+function desenharTudo() { desenharMenu(); desenharDestaque(); desenharGrade(); if (abertoId) desenharJogo(); }
 
-// ---------- Gaveta ----------
+// ---------- Tela do jogo ----------
 function chip(texto, on, dados_) {
   const b = el('button', 'chip-e' + (on ? ' on' : ''), texto);
   Object.assign(b.dataset, dados_ || {});
   return b;
 }
-function desenharGaveta() {
-  const j = achar(abertoId);
-  if (!j) return fecharGaveta();
-  $('#gaveta').style.setProperty('--h', matiz(j.nome));
-  const gc = $('#g-capa');
-  gc.dataset.sigla = sigla(j.nome);
-  const img = j.hero || j.capa;
-  gc.classList.toggle('com-img', !!img);
-  gc.style.backgroundImage = img ? `url("${url(img)}")` : '';
-  $('#g-desc').textContent = j.descricao || '';
-  $('#g-desc').hidden = !j.descricao;
-  $('#g-meta').textContent = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
-  $('#g-nome').textContent = j.nome;
-  $('#g-sub').textContent = `${j.loja}. ${infoJogo(j)}.`;
-  $('#g-fav').textContent = j.favorito ? '★ Favorito' : 'Favoritar';
-  $('#g-pasta').hidden = !j.pasta;
-  $('#g-jogar').textContent = j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
+function temLoja(j) { return !!(j.steamAppId || j.loja === 'Epic'); }
+function dataCurta(ts) { return new Date(ts).toLocaleDateString('pt-BR'); }
+function statCard(valor, rotulo) { const d = el('div', 'stat'); d.append(el('b', '', valor), el('span', '', rotulo)); return d; }
 
-  const et = $('#g-etiquetas'); et.replaceChildren();
+function desenharJogo() {
+  const j = achar(abertoId);
+  if (!j) return fecharJogo();
+  const t = $('#tela-jogo');
+  t.style.setProperty('--h', matiz(j.nome));
+  const hero = $('#tj-hero'), img = j.hero || j.capa;
+  hero.classList.toggle('com-img', !!img);
+  hero.style.backgroundImage = img ? `url("${url(img)}")` : '';
+  const pos = $('#tj-poster');
+  pos.className = 'poster' + (j.capa ? ' com-capa' : '');
+  pos.style.backgroundImage = j.capa ? `url("${url(j.capa)}")` : '';
+  pos.querySelector('b').textContent = sigla(j.nome);
+  $('#tj-loja').textContent = j.loja;
+  $('#tj-nome').textContent = j.nome;
+  const meta = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
+  $('#tj-meta').textContent = meta; $('#tj-meta').hidden = !meta;
+  $('#tj-jogar').textContent = j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
+  $('#tj-pasta').hidden = !j.pasta;
+  $('#tj-loja-btn').hidden = !temLoja(j);
+  $('#tj-fav').textContent = j.favorito ? '★ Favorito' : 'Favoritar';
+  $('#tj-desc').textContent = j.descricao || 'Ainda não tenho a descrição deste jogo. Jogos da Steam recebem sozinhos; para os outros, use a chave do SteamGridDB em Configurações para capas.';
+  $('#tj-desc').classList.toggle('sem', !j.descricao);
+
+  const st = $('#tj-stats'); st.replaceChildren();
+  const total = tempoDe(j);
+  let sub = 'tempo jogado';
+  if (j.segundosSteam && j.segundos) sub = `Steam: ${duracao(j.segundosSteam)}; Ludoteca: ${duracao(j.segundos)}`;
+  st.append(statCard(total ? duracao(total) : 'Nenhum', sub));
+  const ult = ultimaDe(j);
+  st.append(statCard(ult ? quando(ult) : 'Nunca', ult ? `última vez, em ${dataCurta(ult)}` : 'última vez que jogou'));
+  const ncol = (j.colecoes || []).length;
+  st.append(statCard(j.favorito ? 'Sim' : 'Não', `favorito · ${ncol} ${ncol === 1 ? 'coleção' : 'coleções'}`));
+
+  const et = $('#tj-etiquetas'); et.replaceChildren();
   const tags = j.etiquetas || [];
   if (!tags.length) et.append(el('span', 'sem', 'Nenhuma ainda. Exemplos: Terminar, Co-op.'));
-  for (const t of tags) { const b = chip(t + ' ×', false, { tag: t }); et.append(b); }
+  for (const tg of tags) et.append(chip(tg + ' ×', false, { tag: tg }));
 
-  const co = $('#g-colecoes'); co.replaceChildren();
+  const co = $('#tj-colecoes'); co.replaceChildren();
   if (!dados.colecoes.length) co.append(el('span', 'sem', 'Crie uma coleção no menu da esquerda.'));
   for (const c of dados.colecoes) co.append(chip(c.nome, (j.colecoes || []).includes(c.id), { col: c.id }));
 
-  const nota = $('#g-nota');
+  const dl = $('#tj-detalhes'); dl.replaceChildren();
+  const linha = (r, v) => { if (v) dl.append(el('dt', '', r), el('dd', '', v)); };
+  linha('Loja', j.loja);
+  linha('Origem', j.manual ? 'Adicionado por você' : 'Achado sozinho no PC');
+  linha('Abre', j.lancar ? (j.lancar.tipo === 'url' ? 'Pela loja' : j.lancar.tipo === 'exe' ? 'Pelo programa' : 'Só abre a pasta') : '');
+  linha('Pasta', j.pasta);
+  if (j.manual && j.lancar && j.lancar.alvo) linha('Programa', j.lancar.alvo);
+  linha('ID na Steam', j.steamAppId);
+
+  const nota = $('#tj-nota');
   if (document.activeElement !== nota) nota.value = j.nota || '';
-  $('#g-remover').hidden = !j.manual;
-  $('#g-ocultar').textContent = j.oculto ? 'Voltar a mostrar este jogo' : 'Esconder este jogo da biblioteca';
+  $('#tj-remover').hidden = !j.manual;
+  $('#tj-ocultar').textContent = j.oculto ? 'Voltar a mostrar na biblioteca' : 'Esconder da biblioteca';
 }
-function abrirGaveta(id) {
-  abertoId = id;
-  desenharGaveta();
-  $('#veu').hidden = false;
-  requestAnimationFrame(() => { $('#veu').classList.add('aberto'); $('#gaveta').classList.add('aberta'); });
-  $('#gaveta').setAttribute('aria-hidden', 'false');
-  prenderFoco($('#gaveta'));
+
+let rolagemGrade = 0, ultimoCard = null;
+function abrirJogo(id) {
+  rolagemGrade = $('#grade').scrollTop; ultimoCard = id;
+  abertoId = id; focoId = id;
+  desenharJogo();
+  $('#biblioteca').hidden = true;
+  const t = $('#tela-jogo'); t.hidden = false; t.scrollTop = 0;
+  if (!semMovimento()) t.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  $('#tj-jogar').focus({ preventScroll: true });
 }
-function fecharGaveta() {
-  const estavaAberto = abertoId || $('#aparencia').classList.contains('aberta');
+function fecharJogo() {
+  if (!abertoId && $('#tela-jogo').hidden) return;
   abertoId = null;
-  if (estavaAberto) soltarFoco();
-  $('#aparencia').classList.remove('aberta');
-  $('#aparencia').setAttribute('aria-hidden', 'true');
+  $('#tela-jogo').hidden = true;
+  $('#biblioteca').hidden = false;
+  $('#grade').scrollTop = rolagemGrade;
+  const c = ultimoCard && document.querySelector(`.jogo[data-id="${CSS.escape(ultimoCard)}"]`);
+  if (c) c.focus({ preventScroll: true });
+}
+
+// Painel lateral de Aparência (usa o véu escuro)
+function fecharGaveta() {
+  const ap = $('#aparencia');
+  if (ap.classList.contains('aberta')) soltarFoco();
+  ap.classList.remove('aberta');
+  ap.setAttribute('aria-hidden', 'true');
   $('#veu').classList.remove('aberto');
-  $('#gaveta').classList.remove('aberta');
-  $('#gaveta').setAttribute('aria-hidden', 'true');
-  setTimeout(() => { if (!abertoId) $('#veu').hidden = true; }, 260);
+  setTimeout(() => { if (!ap.classList.contains('aberta')) $('#veu').hidden = true; }, 260);
 }
 
 // ---------- Ações ----------
@@ -264,11 +303,11 @@ document.addEventListener('click', async e => {
     return;
   }
   const item = e.target.closest('.item');
-  if (item) { filtro = item.dataset.filtro; pedirEntrada = true; desenharTudo(); return; }
+  if (item) { if (abertoId) fecharJogo(); filtro = item.dataset.filtro; pedirEntrada = true; desenharTudo(); return; }
   const jogo = e.target.closest('.jogo');
-  if (jogo) { abrirGaveta(jogo.dataset.id); return; }
+  if (jogo) { abrirJogo(jogo.dataset.id); return; }
 
-  const g = e.target.closest('#gaveta');
+  const g = e.target.closest('#tela-jogo');
   if (g && abertoId) {
     const j = achar(abertoId);
     const tag = e.target.closest('[data-tag]');
@@ -279,29 +318,33 @@ document.addEventListener('click', async e => {
       s.has(col.dataset.col) ? s.delete(col.dataset.col) : s.add(col.dataset.col);
       return salvarJogo(j.id, { colecoes: [...s] });
     }
-    if (e.target.closest('#g-jogar')) dados = await window.api.jogar(j.id);
-    else if (e.target.closest('#g-capa-btn')) { dados = await window.api.capaPropria(j.id); desenharTudo(); }
-    else if (e.target.closest('#g-pasta')) window.api.abrirPasta(j.id);
-    else if (e.target.closest('#g-fav')) return salvarJogo(j.id, { favorito: !j.favorito });
-    else if (e.target.closest('#g-remover')) { if (confirm(`Remover "${j.nome}" da biblioteca? O programa em si não é apagado do PC.`)) { dados = await window.api.removerJogo(j.id); fecharGaveta(); desenharTudo(); } return; }
-    else if (e.target.closest('#g-ocultar')) { await salvarJogo(j.id, { oculto: !j.oculto }); return fecharGaveta(); }
-    else if (e.target.closest('#g-fechar')) fecharGaveta();
+    if (e.target.closest('#tj-voltar')) fecharJogo();
+    else if (e.target.closest('#tj-jogar')) { dados = await window.api.jogar(j.id); desenharTudo(); }
+    else if (e.target.closest('#tj-capa-btn')) { dados = await window.api.capaPropria(j.id); desenharTudo(); }
+    else if (e.target.closest('#tj-pasta')) window.api.abrirPasta(j.id);
+    else if (e.target.closest('#tj-loja-btn')) window.api.abrirLoja(j.id);
+    else if (e.target.closest('#tj-fav')) return salvarJogo(j.id, { favorito: !j.favorito });
+    else if (e.target.closest('#tj-remover')) { if (confirm(`Remover "${j.nome}" da biblioteca? O programa em si não é apagado do PC.`)) { dados = await window.api.removerJogo(j.id); fecharJogo(); desenharTudo(); } return; }
+    else if (e.target.closest('#tj-ocultar')) { await salvarJogo(j.id, { oculto: !j.oculto }); return fecharJogo(); }
     return;
   }
   if (e.target.id === 'veu') fecharGaveta();
 });
 
 $('#d-jogar').addEventListener('click', async () => { const id = $('#destaque').dataset.id; if (id) dados = await window.api.jogar(id); desenharTudo(); });
-$('#d-detalhes').addEventListener('click', () => { const id = $('#destaque').dataset.id; if (id) abrirGaveta(id); });
+$('#d-detalhes').addEventListener('click', () => { const id = $('#destaque').dataset.id; if (id) abrirJogo(id); });
 $('#adicionar').addEventListener('click', async () => { dados = await window.api.adicionar(); desenharTudo(); });
 $('#atualizar').addEventListener('click', carregar);
 $('#busca').addEventListener('input', desenharTudo);
 $('#ordem').addEventListener('change', desenharTudo);
 document.addEventListener('keydown', e => {
   const jogo = e.target.closest && e.target.closest('.jogo');
-  if (jogo && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirGaveta(jogo.dataset.id); }
+  if (jogo && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirJogo(jogo.dataset.id); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && (abertoId || $('#aparencia').classList.contains('aberta'))) fecharGaveta(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if ($('#aparencia').classList.contains('aberta')) fecharGaveta(); else if (abertoId) fecharJogo();
+});
 
 // Passar o mouse sobre um pôster troca a faixa de destaque.
 $('#grade').addEventListener('mouseover', e => {
@@ -317,7 +360,7 @@ document.addEventListener('keydown', async e => {
     dados = await window.api.salvarColecoes([...dados.colecoes, { id: 'c' + Date.now().toString(36), nome }]);
     desenharTudo();
   }
-  if (e.target.id === 'g-nova-etiqueta' && e.key === 'Enter') {
+  if (e.target.id === 'tj-nova-etiqueta' && e.key === 'Enter') {
     const t = e.target.value.trim();
     const j = achar(abertoId);
     if (!t || !j) return;
@@ -328,7 +371,7 @@ document.addEventListener('keydown', async e => {
 
 // Anotações salvam sozinhas, pouco depois de parar de digitar.
 let tNota;
-$('#g-nota').addEventListener('input', e => {
+$('#tj-nota').addEventListener('input', e => {
   clearTimeout(tNota);
   const id = abertoId, v = e.target.value;
   tNota = setTimeout(() => { if (id) window.api.salvarJogo(id, { nota: v }).then(d => { dados = d; }); }, 500);
@@ -341,8 +384,8 @@ const pad = { ativo: false, estado: {}, ultimo: {} };
 function escopo() {
   const dlg = document.querySelector('dialog[open]');
   if (dlg) return dlg;
-  if ($('#gaveta').classList.contains('aberta')) return $('#gaveta');
   if ($('#aparencia').classList.contains('aberta')) return $('#aparencia');
+  if (abertoId) return $('#tela-jogo');
   return document.body;
 }
 function focaveis() {
@@ -383,7 +426,7 @@ function acao(nome) {
   if (nome === 'a') { if (el && el !== document.body) el.click(); else moverFoco(0, 0); }
   else if (nome === 'b') {
     const dlg = document.querySelector('dialog[open]');
-    if (dlg) dlg.close(); else if (abertoId || $('#aparencia').classList.contains('aberta')) fecharGaveta();
+    if (dlg) dlg.close(); else if ($('#aparencia').classList.contains('aberta')) fecharGaveta(); else if (abertoId) fecharJogo();
   }
   else if (nome === 'x') { const id = jogoEmFoco(); if (id) window.api.jogar(id).then(d => { dados = d; desenharTudo(); }); }
   else if (nome === 'y') { const j = achar(jogoEmFoco()); if (j) salvarJogo(j.id, { favorito: !j.favorito }); }
@@ -435,7 +478,7 @@ window.api.aoAvisar(m => {
   const a = $('#aviso'); a.textContent = m; a.hidden = false;
   clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 7000);
 });
-window.api.aoMudar(d => { dados = d; desenharDestaque(); if (abertoId) desenharGaveta(); desenharGrade(); desenharMenu(); });
+window.api.aoMudar(d => { dados = d; desenharDestaque(); if (abertoId) desenharJogo(); desenharGrade(); desenharMenu(); });
 
 
 // ---------- Aparência ----------
@@ -511,7 +554,6 @@ async function mudarVisual(patch) {
   aplicarVisual(); desenharAparencia(); desenharTudo();
 }
 function abrirAparencia() {
-  if (abertoId) { fecharGaveta(); }
   desenharAparencia();
   $('#veu').hidden = false;
   requestAnimationFrame(() => { $('#veu').classList.add('aberto'); $('#aparencia').classList.add('aberta'); });
@@ -544,6 +586,7 @@ async function carregar() {
   $('#atualizar').textContent = 'Procurar jogos de novo';
 }
 $('#config').addEventListener('click', async () => {
+  abaCfg('geral');
   $('#cfg-versao').textContent = 'Ludoteca versão ' + await window.api.versao();
   $('#cfg-inicio').checked = await window.api.lerInicio();
   const tec = await window.api.lerTeclado();
@@ -620,8 +663,23 @@ async function salvarControleUI() {
   const c = await window.api.salvarControle({ ativo: $('#cfg-controle').checked, combo: $('#cfg-combo').value });
   $('#cfg-controle').checked = c.ativo; $('#cfg-combo').value = c.combo;
 }
+// ---------- Abas das configurações ----------
+function abaCfg(nome) {
+  document.querySelectorAll('#cfg .aba').forEach(b => { const on = b.dataset.aba === nome; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  document.querySelectorAll('#cfg [data-painel]').forEach(p => { p.hidden = p.dataset.painel !== nome; });
+}
+$('#cfg').addEventListener('click', e => { const b = e.target.closest('.aba'); if (b) abaCfg(b.dataset.aba); });
+$('#cfg .cfg-abas').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const abas = [...document.querySelectorAll('#cfg .aba')];
+  const i = abas.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const prox = abas[(i + (e.key === 'ArrowDown' ? 1 : -1) + abas.length) % abas.length];
+  prox.focus(); abaCfg(prox.dataset.aba);
+});
+$('#cfg-aparencia').addEventListener('click', () => { $('#cfg').close(); abrirAparencia(); });
 $('#cfg-fechar').addEventListener('click', () => $('#cfg').close());
 $('#cfg-salvar').addEventListener('click', async () => { dados = await window.api.salvarConfig({ sgdbKey: $('#cfg-chave').value }); $('#cfg').close(); desenharTudo(); });
 $('#cfg-buscar').addEventListener('click', async () => { dados = await window.api.buscarCapas(); $('#cfg').close(); desenharTudo(); });
-$('#g-fechar').addEventListener('click', fecharGaveta);
 carregar();

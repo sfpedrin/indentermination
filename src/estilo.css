@@ -173,3 +173,52 @@ body.modo-controle .jogo:focus .poster{transform:translateY(-5px);box-shadow:0 0
 #vazio{padding-bottom:90px}
 #aviso{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:9;max-width:620px;padding:12px 20px;border-radius:12px;background:var(--elevado);color:var(--texto);border:1px solid var(--acento);box-shadow:0 14px 40px -10px #000;line-height:1.4}
 #g-remover{margin-left:16px}
+
+/* Biblioteca e tela do jogo */
+#biblioteca{display:flex;flex-direction:column;flex:1;min-height:0}
+#tela-jogo{flex:1;overflow:auto;display:flex;flex-direction:column;min-height:0}
+#tj-hero{position:relative;flex:none;min-height:360px;padding:22px 44px 30px;display:flex;flex-direction:column;justify-content:space-between;gap:30px;color:#ece9e2;overflow:hidden;
+  background:radial-gradient(ellipse 80% 130% at 85% 20%,hsl(var(--h) 60% 32%),transparent 70%),linear-gradient(120deg,hsl(var(--h) 45% 14%),var(--fundo) 85%)}
+#tj-hero.com-img{background-size:cover;background-position:center 25%}
+#tj-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,11,17,.92) 0%,rgba(9,11,17,.55) 50%,rgba(9,11,17,.15))}
+#tj-hero::after{content:"";position:absolute;inset:auto 0 0 0;height:110px;background:linear-gradient(transparent,var(--fundo));pointer-events:none}
+#tj-hero>*{position:relative;z-index:1}
+#tj-hero .btn-fantasma{color:#ece9e2;border-color:rgba(255,255,255,.3)}
+#tj-voltar{align-self:flex-start}
+.tj-cabeca{display:flex;gap:28px;align-items:flex-end}
+#tj-poster{width:170px;flex:none}
+.tj-titulo{min-width:0}
+#tj-loja{display:inline-block;font-size:12px;padding:3px 10px;border-radius:20px;background:rgba(255,255,255,.12);margin-bottom:10px}
+#tj-nome{font-family:var(--titulo);font-stretch:75%;font-weight:700;font-size:54px;line-height:1;margin-bottom:8px;text-wrap:balance}
+#tj-meta{color:#c3c7d6;margin-bottom:16px}
+.tj-botoes{display:flex;gap:10px;flex-wrap:wrap}
+.tj-corpo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:36px;padding:10px 44px 70px;position:relative;z-index:1}
+@media (max-width:1150px){.tj-corpo{grid-template-columns:1fr}}
+.tj-corpo section{margin-bottom:28px}
+.tj-corpo h3{font-family:var(--titulo);font-weight:600;font-size:18px;margin:0 0 10px}
+.tj-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font-family:var(--titulo);font-size:21px;font-weight:600;line-height:1.15;margin-bottom:3px}
+.stat span{color:var(--suave);font-size:12px;line-height:1.3;display:block}
+#tj-nota,#tj-nova-etiqueta{width:100%;background:var(--painel);border:1px solid var(--linha);color:var(--texto);border-radius:8px;padding:10px 12px;font:inherit;outline:none}
+#tj-nota{min-height:240px;resize:vertical;line-height:1.5}
+#tj-nova-etiqueta{margin-top:4px}
+#tj-nota:focus,#tj-nova-etiqueta:focus{border-color:var(--acento)}
+.tj-detalhes dl{display:grid;grid-template-columns:100px minmax(0,1fr);gap:8px 14px;font-size:13px}
+.tj-detalhes dt{color:var(--suave)}
+.tj-detalhes dd{margin:0;word-break:break-word}
+
+/* Configurações em abas */
+dialog#cfg{width:min(880px,92vw);height:min(660px,88vh);padding:0;overflow:hidden;flex-direction:column}
+dialog#cfg[open]{display:flex}
+.cfg-topo{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--linha)}
+.cfg-topo h2{margin:0}
+.cfg-corpo{display:flex;flex:1;min-height:0}
+.cfg-abas{width:210px;flex:none;border-right:1px solid var(--linha);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.aba{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 14px;border-radius:8px;color:var(--suave);transition:background .15s,color .15s;position:relative}
+.aba:hover{background:var(--elevado);color:var(--texto)}
+.aba.on{background:var(--elevado);color:var(--texto)}
+.aba.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--acento)}
+.aba:focus-visible{outline:2px solid var(--acento-brilho);outline-offset:2px}
+.cfg-paineis{flex:1;overflow:auto;padding:22px 30px 30px}
+.cfg-paineis h3{font-family:var(--titulo);font-size:22px;font-weight:600;margin:0 0 6px}

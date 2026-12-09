@@ -19,6 +19,7 @@
 </aside>
 
 <main>
+  <div id="biblioteca">
   <section id="destaque">
     <div id="d-sigla" aria-hidden="true"></div>
     <div class="d-texto">
@@ -43,36 +44,45 @@
   </div>
 
   <section id="grade"></section>
-  <div id="dicas" hidden aria-hidden="true"><span><b>A</b> Abrir</span><span><b>X</b> Jogar</span><span><b>Y</b> Favoritar</span><span><b>B</b> Voltar</span><span><b>LB</b><b>RB</b> Filtro</span></div>
   <p id="vazio" hidden></p>
+  </div>
+
+  <section id="tela-jogo" hidden aria-label="Tela do jogo">
+    <div id="tj-hero">
+      <button id="tj-voltar" class="btn-fantasma">← Voltar à biblioteca</button>
+      <div class="tj-cabeca">
+        <div id="tj-poster" class="poster"><b></b></div>
+        <div class="tj-titulo">
+          <div id="tj-loja"></div>
+          <h1 id="tj-nome"></h1>
+          <p id="tj-meta"></p>
+          <div class="tj-botoes">
+            <button id="tj-jogar" class="btn-jogar">Jogar</button>
+            <button id="tj-pasta" class="btn-fantasma">Abrir pasta</button>
+            <button id="tj-loja-btn" class="btn-fantasma">Abrir na loja</button>
+            <button id="tj-fav" class="btn-fantasma">Favoritar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tj-corpo">
+      <div class="tj-principal">
+        <section id="tj-sobre"><h3>Sobre o jogo</h3><p id="tj-desc" class="g-desc"></p></section>
+        <section><h3>Minhas anotações</h3><textarea id="tj-nota" placeholder="Onde parou, o que falta fazer, dicas…"></textarea></section>
+      </div>
+      <aside class="tj-lateral">
+        <section><h3>Meu registro</h3><div class="tj-stats" id="tj-stats"></div></section>
+        <section><h3>Etiquetas</h3><div id="tj-etiquetas" class="chips"></div><input id="tj-nova-etiqueta" placeholder="Nova etiqueta e Enter" maxlength="24"></section>
+        <section><h3>Coleções</h3><div id="tj-colecoes" class="chips"></div></section>
+        <section class="tj-detalhes"><h3>Detalhes</h3><dl id="tj-detalhes"></dl></section>
+        <section><h3>Gerenciar</h3><div class="linha-a"><button id="tj-capa-btn" class="btn-fantasma">Trocar capa</button><button id="tj-ocultar" class="btn-fantasma"></button><button id="tj-remover" class="btn-fantasma" hidden>Remover da biblioteca</button></div></section>
+      </aside>
+    </div>
+  </section>
+  <div id="dicas" hidden aria-hidden="true"><span><b>A</b> Abrir</span><span><b>X</b> Jogar</span><span><b>Y</b> Favoritar</span><span><b>B</b> Voltar</span><span><b>LB</b><b>RB</b> Filtro</span></div>
 </main>
 
 <div id="veu" hidden></div>
-<aside id="gaveta" role="dialog" aria-modal="true" aria-label="Detalhes do jogo" aria-hidden="true">
-  <button id="g-fechar" class="g-fechar" aria-label="Fechar">×</button>
-  <div id="g-capa"></div>
-  <div class="g-corpo">
-    <h2 id="g-nome"></h2>
-    <p id="g-sub"></p>
-    <div class="g-acoes">
-      <button id="g-jogar" class="btn-jogar">Jogar</button>
-      <button id="g-pasta" class="btn-fantasma">Abrir pasta</button>
-      <button id="g-fav" class="btn-fantasma">Favoritar</button>
-      <button id="g-capa-btn" class="btn-fantasma">Trocar capa</button>
-    </div>
-    <p id="g-desc" class="g-desc"></p>
-    <p id="g-meta" class="sem"></p>
-    <h3>Etiquetas</h3>
-    <div id="g-etiquetas" class="chips"></div>
-    <input id="g-nova-etiqueta" placeholder="Nova etiqueta e Enter" maxlength="24">
-    <h3>Coleções</h3>
-    <div id="g-colecoes" class="chips"></div>
-    <h3>Anotações</h3>
-    <textarea id="g-nota" placeholder="Onde parou, o que falta fazer, dicas…"></textarea>
-    <button id="g-ocultar" class="btn-texto"></button>
-    <button id="g-remover" class="btn-texto" hidden>Remover da biblioteca</button>
-  </div>
-</aside>
 <aside id="aparencia" role="dialog" aria-modal="true" aria-label="Aparência" aria-hidden="true">
   <button id="a-fechar" class="g-fechar" aria-label="Fechar">×</button>
   <div class="g-corpo">
@@ -99,35 +109,49 @@
   </div>
 </aside>
 <dialog id="cfg">
-  <h2>Configurações</h2>
-  <p class="sem" id="cfg-versao"></p>
-  <p class="sem">Capas dos jogos da Steam vêm sozinhas. Para jogos de outras lojas e os adicionados na mão, cole abaixo a chave gratuita do SteamGridDB.</p>
-  <label for="cfg-chave">Chave do SteamGridDB</label>
-  <input id="cfg-chave" type="password" autocomplete="off" placeholder="Cole a chave aqui">
-  <label class="check"><input type="checkbox" id="cfg-inicio"> Abrir o programa quando o PC ligar</label>
-  <label class="check"><input type="checkbox" id="cfg-teclado"> Abrir a Ludoteca com um atalho no teclado</label>
-  <p class="sem">Funciona de qualquer lugar, até dentro de um jogo. Apertar de novo com a Ludoteca na frente esconde ela. Segue a mesma regra do controle: fechar a janela só esconde o programa.</p>
-  <div class="linha-a"><button id="cfg-tecla" class="btn-fantasma">Ctrl + Alt + J</button><span id="cfg-tecla-msg" class="sem"></span></div>
-  <label class="check"><input type="checkbox" id="cfg-controle"> Abrir a Ludoteca com um atalho no controle</label>
-  <p class="sem" id="cfg-controle-aviso">Funciona com controle de Xbox (ou compatível). O programa fica escondido ao lado do relógio e escuta o controle; fechar a janela só o esconde. Para sair de vez, use o ícone ao lado do relógio.</p>
-  <select id="cfg-combo" aria-label="Atalho do controle">
-    <option value="back-start">Segurar Voltar + Menu por 1 segundo</option>
-    <option value="lb-rb-start">Segurar LB + RB + Menu por 1 segundo</option>
-    <option value="sticks">Segurar os dois cliques dos analógicos por 1 segundo</option>
-    <option value="guide">Segurar o botão Xbox por 1 segundo</option>
-    <option value="custom" id="opt-custom" hidden>Meu atalho</option>
-  </select>
-  <div class="linha-a" style="margin-top:8px"><button id="cfg-gravar" class="btn-fantasma">Gravar meu atalho</button><span id="cfg-gravar-msg" class="sem"></span></div>
-  <label>Backup da biblioteca</label>
-  <p class="sem">Guarda favoritos, etiquetas, coleções, anotações, tempo jogado e visual. O programa também faz uma cópia automática por dia (guarda as 7 últimas).</p>
-  <div class="cfg-acoes" style="justify-content:flex-start;margin-top:10px">
-    <button id="bk-exportar" class="btn-fantasma">Salvar backup</button>
-    <button id="bk-importar" class="btn-fantasma">Restaurar backup</button>
-  </div>
-  <div class="cfg-acoes">
-    <button id="cfg-buscar" class="btn-fantasma">Buscar capas de novo</button>
-    <button id="cfg-salvar" class="btn-jogar">Salvar</button>
-    <button id="cfg-fechar" class="btn-fantasma">Fechar</button>
+  <div class="cfg-topo"><h2>Configurações</h2><button id="cfg-fechar" class="btn-fantasma">Fechar</button></div>
+  <div class="cfg-corpo">
+    <div class="cfg-abas" role="tablist" aria-label="Seções das configurações">
+      <button role="tab" class="aba on" data-aba="geral" aria-selected="true">Geral</button>
+      <button role="tab" class="aba" data-aba="atalhos" aria-selected="false">Atalhos</button>
+      <button role="tab" class="aba" data-aba="dados" aria-selected="false">Capas e dados</button>
+    </div>
+    <div class="cfg-paineis">
+      <section role="tabpanel" data-painel="geral">
+        <h3>Geral</h3>
+        <p class="sem" id="cfg-versao"></p>
+        <label class="check"><input type="checkbox" id="cfg-inicio"> Abrir o programa quando o PC ligar</label>
+        <label>Visual</label>
+        <p class="sem">Temas, cores, letras, tamanho das capas e imagem de fundo.</p>
+        <div class="linha-a"><button id="cfg-aparencia" class="btn-fantasma">Abrir a Aparência</button></div>
+      </section>
+      <section role="tabpanel" data-painel="atalhos" hidden>
+        <h3>Atalhos</h3>
+        <label class="check"><input type="checkbox" id="cfg-teclado"> Abrir a Ludoteca com um atalho no teclado</label>
+        <p class="sem">Funciona de qualquer lugar, até dentro de um jogo. Apertar de novo com a Ludoteca na frente esconde ela. Segue a mesma regra do controle: fechar a janela só esconde o programa.</p>
+        <div class="linha-a"><button id="cfg-tecla" class="btn-fantasma">Ctrl + Alt + J</button><span id="cfg-tecla-msg" class="sem"></span></div>
+        <label class="check"><input type="checkbox" id="cfg-controle"> Abrir a Ludoteca com um atalho no controle</label>
+        <p class="sem" id="cfg-controle-aviso">Funciona com controle de Xbox (ou compatível). O programa fica escondido ao lado do relógio e escuta o controle; fechar a janela só o esconde. Para sair de vez, use o ícone ao lado do relógio.</p>
+        <select id="cfg-combo" aria-label="Atalho do controle">
+          <option value="back-start">Segurar Voltar + Menu por 1 segundo</option>
+          <option value="lb-rb-start">Segurar LB + RB + Menu por 1 segundo</option>
+          <option value="sticks">Segurar os dois cliques dos analógicos por 1 segundo</option>
+          <option value="guide">Segurar o botão Xbox por 1 segundo</option>
+          <option value="custom" id="opt-custom" hidden>Meu atalho</option>
+        </select>
+        <div class="linha-a" style="margin-top:8px"><button id="cfg-gravar" class="btn-fantasma">Gravar meu atalho</button><span id="cfg-gravar-msg" class="sem"></span></div>
+      </section>
+      <section role="tabpanel" data-painel="dados" hidden>
+        <h3>Capas e dados</h3>
+        <label for="cfg-chave">Chave do SteamGridDB</label>
+        <p class="sem">Capas dos jogos da Steam vêm sozinhas. Para jogos de outras lojas e os adicionados na mão, cole abaixo a chave gratuita do SteamGridDB.</p>
+        <input id="cfg-chave" type="password" autocomplete="off" placeholder="Cole a chave aqui">
+        <div class="linha-a" style="margin-top:10px"><button id="cfg-salvar" class="btn-jogar">Salvar chave</button><button id="cfg-buscar" class="btn-fantasma">Buscar capas de novo</button></div>
+        <label>Backup da biblioteca</label>
+        <p class="sem">Guarda favoritos, etiquetas, coleções, anotações, tempo jogado e visual. O programa também faz uma cópia automática por dia (guarda as 7 últimas).</p>
+        <div class="linha-a" style="margin-top:10px"><button id="bk-exportar" class="btn-fantasma">Salvar backup</button><button id="bk-importar" class="btn-fantasma">Restaurar backup</button></div>
+      </section>
+    </div>
   </div>
 </dialog>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
