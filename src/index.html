@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https://*.steamstatic.com https://*.epicgames.com">
 <title>Ludoteca</title>
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -46,6 +46,14 @@
   <section id="grade"></section>
   <p id="vazio" hidden></p>
   </div>
+
+  <section id="explorar" hidden aria-label="Explorar jogos">
+    <header class="ex-topo">
+      <div><h1>Explorar</h1><p class="sem" id="ex-sub">Jogos para conhecer, escolhidos pelo que você joga.</p></div>
+      <button id="ex-atualizar" class="btn-fantasma">Atualizar lista</button>
+    </header>
+    <div id="ex-corpo"></div>
+  </section>
 
   <section id="tela-jogo" hidden aria-label="Tela do jogo">
     <div id="tj-hero">
@@ -115,6 +123,7 @@
       <button role="tab" class="aba on" data-aba="geral" aria-selected="true">Geral</button>
       <button role="tab" class="aba" data-aba="atalhos" aria-selected="false">Atalhos</button>
       <button role="tab" class="aba" data-aba="dados" aria-selected="false">Capas e dados</button>
+      <button role="tab" class="aba" data-aba="atualizacoes" aria-selected="false">Atualizações</button>
     </div>
     <div class="cfg-paineis">
       <section role="tabpanel" data-painel="geral">
@@ -150,6 +159,22 @@
         <label>Backup da biblioteca</label>
         <p class="sem">Guarda favoritos, etiquetas, coleções, anotações, tempo jogado e visual. O programa também faz uma cópia automática por dia (guarda as 7 últimas).</p>
         <div class="linha-a" style="margin-top:10px"><button id="bk-exportar" class="btn-fantasma">Salvar backup</button><button id="bk-importar" class="btn-fantasma">Restaurar backup</button></div>
+      </section>
+      <section role="tabpanel" data-painel="atualizacoes" hidden>
+        <h3>Atualizações</h3>
+        <div class="up-cartao">
+          <div class="up-logo">L</div>
+          <div class="up-textos"><b>Ludoteca <span id="up-versao"></span></b><span class="sem" id="up-data"></span></div>
+          <span id="up-selo" class="up-selo" hidden></span>
+        </div>
+        <p id="up-estado" class="sem" aria-live="polite">Toque em verificar para saber se há uma versão nova no GitHub.</p>
+        <div id="up-nova" class="up-nova" hidden>
+          <div class="up-nova-topo"><b id="up-nova-versao"></b><span class="sem" id="up-nova-data"></span></div>
+          <p id="up-notas" class="up-notas"></p>
+          <div id="up-barra" class="up-barra" hidden><i></i></div>
+        </div>
+        <div class="linha-a" style="margin-top:12px"><button id="up-verificar" class="btn-fantasma">Verificar atualizações</button><button id="up-instalar" class="btn-jogar" hidden>Atualizar agora</button></div>
+        <p class="sem" style="margin-top:14px">Seus jogos, favoritos e anotações não mudam na atualização. O programa fecha e abre de novo sozinho.</p>
       </section>
     </div>
   </div>

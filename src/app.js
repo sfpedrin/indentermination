@@ -94,6 +94,7 @@ function desenharMenu() {
   const visiveis = dados.jogos.filter(j => !j.oculto);
   const m = $('#menu');
   m.replaceChildren();
+  m.append(itemMenu('explorar', 'Explorar', '✦'));
   m.append(itemMenu('todos', 'Todos os jogos', visiveis.length));
   m.append(itemMenu('fav', 'Favoritos', visiveis.filter(j => j.favorito).length));
   m.append(itemMenu('recentes', 'Jogados há pouco', visiveis.filter(ultimaDe).length));
@@ -185,7 +186,13 @@ function desenharGrade() {
   $('#contagem').textContent = `${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}`;
 }
 
-function desenharTudo() { desenharMenu(); desenharDestaque(); desenharGrade(); if (abertoId) desenharJogo(); }
+function aplicarVista() {
+  const ex = filtro === 'explorar';
+  $('#explorar').hidden = !ex || !!abertoId;
+  $('#biblioteca').hidden = ex || !!abertoId;
+  if (ex && !exCarregado) carregarExplorar(false);
+}
+function desenharTudo() { desenharMenu(); aplicarVista(); desenharDestaque(); desenharGrade(); if (abertoId) desenharJogo(); }
 
 // ---------- Tela do jogo ----------
 function chip(texto, on, dados_) {
@@ -260,6 +267,7 @@ function abrirJogo(id) {
   abertoId = id; focoId = id;
   desenharJogo();
   $('#biblioteca').hidden = true;
+  $('#explorar').hidden = true;
   const t = $('#tela-jogo'); t.hidden = false; t.scrollTop = 0;
   if (!semMovimento()) t.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
   $('#tj-jogar').focus({ preventScroll: true });
@@ -268,7 +276,7 @@ function fecharJogo() {
   if (!abertoId && $('#tela-jogo').hidden) return;
   abertoId = null;
   $('#tela-jogo').hidden = true;
-  $('#biblioteca').hidden = false;
+  aplicarVista();
   $('#grade').scrollTop = rolagemGrade;
   const c = ultimoCard && document.querySelector(`.jogo[data-id="${CSS.escape(ultimoCard)}"]`);
   if (c) c.focus({ preventScroll: true });
@@ -665,6 +673,7 @@ async function salvarControleUI() {
 }
 // ---------- Abas das configurações ----------
 function abaCfg(nome) {
+  if (nome === 'atualizacoes') abrirAtualizacoes();
   document.querySelectorAll('#cfg .aba').forEach(b => { const on = b.dataset.aba === nome; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   document.querySelectorAll('#cfg [data-painel]').forEach(p => { p.hidden = p.dataset.painel !== nome; });
 }
@@ -678,8 +687,119 @@ $('#cfg .cfg-abas').addEventListener('keydown', e => {
   const prox = abas[(i + (e.key === 'ArrowDown' ? 1 : -1) + abas.length) % abas.length];
   prox.focus(); abaCfg(prox.dataset.aba);
 });
+// ---------- Atualizações ----------
+const dataLonga = ts => ts ? new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
+async function abrirAtualizacoes() {
+  const i = await window.api.infoAtualizacao();
+  $('#up-versao').textContent = 'versão ' + i.versao;
+  $('#up-data').textContent = i.data ? 'Versão de ' + dataLonga(i.data) : '';
+}
+const MSG_UP = {
+  'sem-versao': 'Ainda não há uma versão publicada no GitHub (ou o repositório é privado, e então o programa não consegue ver). Nada para atualizar por enquanto.',
+  'limite': 'O GitHub pediu para esperar um pouco. Tente de novo em alguns minutos.',
+  'erro': 'Não consegui falar com o GitHub. Veja sua internet e tente de novo.',
+  'sem-instalador': 'Existe uma versão nova, mas ela não tem o instalador anexado ainda.'
+};
+$('#up-verificar').addEventListener('click', async () => {
+  const bt = $('#up-verificar'), st = $('#up-estado'), selo = $('#up-selo');
+  bt.disabled = true; bt.textContent = 'Verificando…';
+  $('#up-nova').hidden = true; $('#up-instalar').hidden = true; selo.hidden = true;
+  const r = await window.api.verificarAtualizacao();
+  bt.disabled = false; bt.textContent = 'Verificar atualizações';
+  const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (r.estado === 'atual') { st.textContent = `Você está com a versão mais recente. Verificado às ${agora}.`; selo.textContent = 'Em dia'; selo.className = 'up-selo'; selo.hidden = false; return; }
+  if (r.estado === 'nova' || r.estado === 'sem-instalador') {
+    $('#up-nova').hidden = false;
+    $('#up-nova-versao').textContent = 'Versão ' + r.versao + ' disponível';
+    $('#up-nova-data').textContent = [dataLonga(r.data), r.tamanho ? (r.tamanho / 1048576).toFixed(0) + ' MB' : ''].filter(Boolean).join(' · ');
+    $('#up-notas').textContent = r.notas || 'Sem notas para esta versão.';
+    selo.textContent = 'Nova versão'; selo.className = 'up-selo aviso'; selo.hidden = false;
+    st.textContent = r.estado === 'nova' ? '' : MSG_UP['sem-instalador'];
+    $('#up-instalar').hidden = r.estado !== 'nova';
+    return;
+  }
+  st.textContent = MSG_UP[r.estado] || MSG_UP.erro;
+});
+$('#up-instalar').addEventListener('click', async () => {
+  const bt = $('#up-instalar'), barra = $('#up-barra');
+  bt.disabled = true; bt.textContent = 'Baixando…'; barra.hidden = false;
+  const r = await window.api.instalarAtualizacao();
+  if (!r.ok) { bt.disabled = false; bt.textContent = 'Atualizar agora'; barra.hidden = true; $('#up-estado').textContent = r.motivo; return; }
+  bt.textContent = 'Instalando… o programa vai reabrir';
+});
+window.api.aoProgresso(p => { $('#up-barra i').style.width = Math.round(Math.min(p, 1) * 100) + '%'; });
 $('#cfg-aparencia').addEventListener('click', () => { $('#cfg').close(); abrirAparencia(); });
 $('#cfg-fechar').addEventListener('click', () => $('#cfg').close());
 $('#cfg-salvar').addEventListener('click', async () => { dados = await window.api.salvarConfig({ sgdbKey: $('#cfg-chave').value }); $('#cfg').close(); desenharTudo(); });
 $('#cfg-buscar').addEventListener('click', async () => { dados = await window.api.buscarCapas(); $('#cfg').close(); desenharTudo(); });
 carregar();
+
+
+// ---------- Explorar ----------
+let exCarregado = false, exDados = null;
+function donoDe(id) { return new Set(dados.jogos.map(j => String(j.steamAppId || ''))).has(String(id)); }
+function recomendar(itens) {
+  const peso = {};
+  for (const j of dados.jogos) { const w = Math.sqrt(tempoDe(j) / 3600 + 1); for (const g of (j.generos || [])) peso[g] = (peso[g] || 0) + w; }
+  const total = Object.values(peso).reduce((s, x) => s + x, 0) || 1;
+  return itens.map(c => {
+    const gs = (c.generos || []).filter(g => peso[g]);
+    return { c, pts: gs.reduce((s, g) => s + peso[g] / total, 0), gs: gs.sort((x, y) => peso[y] - peso[x]).slice(0, 2) };
+  }).filter(x => x.pts > 0).sort((x, y) => y.pts - x.pts).slice(0, 8);
+}
+function cartaoEx(c, motivo) {
+  const b = el('button', 'ex-card');
+  b.dataset.steam = c.id;
+  const img = el('div', 'ex-img'); img.style.backgroundImage = `url("${c.imagem}")`;
+  if (c.desconto) img.append(el('span', 'ex-desc', '-' + c.desconto + '%'));
+  const info = el('div', 'ex-info');
+  info.append(el('b', '', c.nome));
+  if (motivo) info.append(el('span', 'sem ex-motivo', 'Porque você joga ' + motivo.join(' e ')));
+  else if ((c.generos || []).length) info.append(el('span', 'sem', c.generos.slice(0, 3).join(' · ')));
+  const pr = el('div', 'ex-preco'), v = el('span');
+  if (c.original) v.append(el('s', '', c.original));
+  v.append(c.preco || (c.lancamento || 'Em breve'));
+  pr.append(v, el('span', 'ir', 'Abrir na loja →'));
+  info.append(pr);
+  b.append(img, info);
+  return b;
+}
+function secaoEx(titulo, sub, cards) {
+  if (!cards.length) return null;
+  const s = el('section', 'ex-sec');
+  s.append(el('h2', '', titulo)); if (sub) s.append(el('p', 'sem', sub));
+  const g = el('div', 'ex-grade'); g.append(...cards); s.append(g);
+  return s;
+}
+function desenharExplorar() {
+  const corpo = $('#ex-corpo'); corpo.replaceChildren();
+  if (!exDados) { corpo.append(el('p', 'sem', 'Não consegui buscar os jogos agora. Veja sua internet e toque em "Atualizar lista".')); return; }
+  const itens = exDados.itens.filter(c => !donoDe(c.id));
+  const rec = recomendar(itens);
+  const partes = [];
+  partes.push(secaoEx('Recomendados para você', 'Escolhidos pelos tipos de jogo que você mais joga.', rec.map(x => cartaoEx(x.c, x.gs))));
+  if (exDados.epic && exDados.epic.length) {
+    const cs = exDados.epic.map(e => {
+      const b = cartaoEx({ id: '', nome: e.nome, imagem: e.imagem, preco: 'Grátis até ' + new Date(e.ate).toLocaleDateString('pt-BR'), generos: ['Epic Games Store'] });
+      delete b.dataset.steam; b.dataset.epic = e.slug; return b;
+    });
+    partes.push(secaoEx('Grátis agora na Epic', 'Resgate na conta da Epic enquanto durar a oferta.', cs));
+  }
+  for (const [k, nome] of Object.entries(exDados.listas)) {
+    partes.push(secaoEx(nome, '', itens.filter(c => c.listas.includes(k)).slice(0, 8).map(c => cartaoEx(c))));
+  }
+  corpo.append(...partes.filter(Boolean));
+  if (!corpo.children.length) corpo.append(el('p', 'sem', 'Nada novo por aqui agora.'));
+  $('#ex-sub').textContent = 'Jogos da Steam e da Epic. Atualizado ' + quando(exDados.quando) + ' às ' + new Date(exDados.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.';
+}
+async function carregarExplorar(forcar) {
+  exCarregado = true;
+  $('#ex-corpo').replaceChildren(el('p', 'sem', 'Buscando jogos…'));
+  exDados = await window.api.explorar(forcar);
+  desenharExplorar();
+}
+$('#ex-atualizar').addEventListener('click', () => carregarExplorar(true));
+$('#ex-corpo').addEventListener('click', e => {
+  const c = e.target.closest('.ex-card'); if (!c) return;
+  window.api.abrirLojaExplorar({ steam: c.dataset.steam, epic: c.dataset.epic });
+});

@@ -444,6 +444,122 @@ ipcMain.handle('jogo:loja', async (_e, id) => {
   if (u) await shell.openExternal(u); else avisarUsuario('Ainda não sei o endereço da loja deste jogo.');
 });
 
+// ---- Explorar: catálogo público da Steam + jogos grátis da Epic (sem chave, sem conta) ----
+const arqExplorar = () => path.join(app.getPath('userData'), 'explorar.json');
+const LISTAS = { top_sellers: 'Mais vendidos', new_releases: 'Novidades', specials: 'Promoções', coming_soon: 'Em breve' };
+async function montarExplorar() {
+  const cat = await json('https://store.steampowered.com/api/featuredcategories?cc=br&l=portuguese');
+  if (!cat) return null;
+  const mapa = new Map();
+  for (const [chave, nome] of Object.entries(LISTAS)) {
+    for (const it of ((cat[chave] && cat[chave].items) || [])) {
+      if (!it.id || it.type === 1) continue;
+      const c = mapa.get(it.id) || { id: it.id, nome: it.name, listas: [] };
+      if (!c.listas.includes(chave)) c.listas.push(chave);
+      mapa.set(it.id, c);
+    }
+  }
+  const itens = [...mapa.values()].slice(0, 60);
+  let i = 0;
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    while (i < itens.length) {
+      const c = itens[i++];
+      const r = await json(`https://store.steampowered.com/api/appdetails?appids=${c.id}&cc=br&l=brazilian`);
+      const d = r && r[c.id] && r[c.id].success && r[c.id].data;
+      if (!d) { c.ruim = true; continue; }
+      const cd = (d.content_descriptors && d.content_descriptors.ids) || [];
+      if (d.type !== 'game' || cd.includes(3) || cd.includes(4)) { c.ruim = true; continue; } // só jogos, sem conteúdo adulto explícito
+      c.nome = d.name || c.nome;
+      c.imagem = d.header_image || '';
+      c.desc = (d.short_description || '').replace(/<[^>]+>/g, '');
+      c.generos = (d.genres || []).map(g => g.description);
+      c.lancamento = d.release_date && d.release_date.date || '';
+      c.gratis = !!d.is_free;
+      const p = d.price_overview;
+      c.preco = d.is_free ? 'Grátis' : p ? p.final_formatted : '';
+      c.desconto = p ? p.discount_percent : 0;
+      c.original = p && p.discount_percent ? p.initial_formatted : '';
+    }
+  }));
+  const epic = [];
+  const ep = await json('https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=pt-BR&country=BR&allowCountries=BR');
+  for (const e of ((ep && ep.data && ep.data.Catalog && ep.data.Catalog.searchStore && ep.data.Catalog.searchStore.elements) || [])) {
+    const agora = e.promotions && e.promotions.promotionalOffers && e.promotions.promotionalOffers.length;
+    if (!agora || !e.price || e.price.totalPrice.discountPrice !== 0) continue;
+    const slug = e.productSlug || (e.offerMappings && e.offerMappings[0] && e.offerMappings[0].pageSlug) || e.urlSlug;
+    const img = (e.keyImages || []).find(k => k.type === 'OfferImageWide') || (e.keyImages || [])[0];
+    if (!slug || !img) continue;
+    const fim = e.promotions.promotionalOffers[0].promotionalOffers[0].endDate;
+    epic.push({ nome: e.title, imagem: img.url, slug: String(slug).replace(/\/home$/, ''), ate: fim });
+  }
+  return { quando: Date.now(), itens: itens.filter(c => !c.ruim), epic };
+}
+ipcMain.handle('explorar:carregar', async (_e, forcar) => {
+  let c = null;
+  try { c = JSON.parse(fs.readFileSync(arqExplorar(), 'utf8')); } catch {}
+  if (!c || forcar || Date.now() - c.quando > 6 * 3600e3) {
+    const novo = await montarExplorar();
+    if (novo) { c = novo; try { fs.writeFileSync(arqExplorar(), JSON.stringify(c)); } catch {} }
+  }
+  return c ? { ...c, listas: LISTAS } : null;
+});
+ipcMain.handle('explorar:loja', async (_e, alvo) => {
+  let u = null;
+  if (/^\d+$/.test(String(alvo.steam || ''))) u = `https://store.steampowered.com/app/${alvo.steam}`;
+  else if (/^[a-z0-9-]+$/i.test(String(alvo.epic || ''))) u = `https://store.epicgames.com/pt-BR/p/${alvo.epic}`;
+  if (u) await shell.openExternal(u);
+});
+
+// ---- Atualizações pelo GitHub ----
+const REPO = 'sfpedrin/indentermination';
+function versaoNum(v) { return String(v).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0); }
+function ehMaior(a, b) { const x = versaoNum(a), y = versaoNum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
+let ultimaVersaoAchada = null;
+ipcMain.handle('atualizacao:info', () => {
+  let data = null;
+  for (const f of [path.join(process.resourcesPath || '', 'app.asar'), __filename]) { try { data = fs.statSync(f).mtimeMs; break; } catch {} }
+  return { versao: app.getVersion(), data, empacotado: app.isPackaged };
+});
+ipcMain.handle('atualizacao:verificar', async () => {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { ...UA, Accept: 'application/vnd.github+json' } });
+    if (r.status === 404) return { estado: 'sem-versao' };
+    if (r.status === 403 || r.status === 429) return { estado: 'limite' };
+    if (!r.ok) return { estado: 'erro' };
+    const rel = await r.json();
+    const versao = String(rel.tag_name || '').replace(/^v/i, '');
+    const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name) && /^https:\/\/github\.com\//.test(a.browser_download_url || ''));
+    const base = { versao, data: rel.published_at ? Date.parse(rel.published_at) : null, notas: String(rel.body || '').slice(0, 2000), tamanho: asset ? asset.size : 0 };
+    if (!ehMaior(versao, app.getVersion())) return { estado: 'atual', ...base };
+    if (!asset) return { estado: 'sem-instalador', ...base };
+    ultimaVersaoAchada = { url: asset.browser_download_url, nome: asset.name.replace(/[^\w.\- ]/g, '_'), digest: asset.digest || '', tamanho: asset.size };
+    return { estado: 'nova', ...base };
+  } catch { return { estado: 'erro' }; }
+});
+ipcMain.handle('atualizacao:instalar', async () => {
+  const v = ultimaVersaoAchada;
+  if (!v || !app.isPackaged) return { ok: false, motivo: app.isPackaged ? 'Verifique as atualizações primeiro.' : 'Só funciona no programa instalado.' };
+  try {
+    const r = await fetch(v.url, { headers: UA });
+    if (!r.ok || !r.body) return { ok: false, motivo: 'Não consegui baixar o instalador.' };
+    const destino = path.join(app.getPath('temp'), v.nome);
+    const out = fs.createWriteStream(destino), hash = crypto.createHash('sha256');
+    let lido = 0, ultimo = 0;
+    for await (const parte of r.body) {
+      hash.update(parte); out.write(parte); lido += parte.length;
+      if (win && !win.isDestroyed() && Date.now() - ultimo > 150) { ultimo = Date.now(); win.webContents.send('atualizacao:progresso', v.tamanho ? lido / v.tamanho : 0); }
+    }
+    await new Promise(res => out.end(res));
+    const soma = hash.digest('hex');
+    if (v.digest && v.digest.startsWith('sha256:') && v.digest.slice(7).toLowerCase() !== soma) { fs.rmSync(destino, { force: true }); return { ok: false, motivo: 'O arquivo baixado não confere com o original. Nada foi instalado.' }; }
+    // Instala em silêncio por cima da versão atual e abre o programa de novo.
+    const ps = `Start-Process -FilePath $env:BJ_INST -ArgumentList '/S' -Wait; Start-Process -FilePath $env:BJ_EXE`;
+    spawn('powershell', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, BJ_INST: destino, BJ_EXE: process.execPath } }).unref();
+    setTimeout(() => { saindo = true; app.quit(); }, 400);
+    return { ok: true };
+  } catch (e) { return { ok: false, motivo: 'Falhou: ' + e.message }; }
+});
+
 ipcMain.handle('jogo:pasta', async (_e, id) => {
   const j = achar(id);
   if (j && j.pasta && fs.existsSync(j.pasta)) await shell.openPath(j.pasta);
