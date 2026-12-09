@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { escanearTudo, tempoSteam, contaSteamLocal, IGNORAR } = require('./scanner');
+const { escanearTudo, tempoSteam, contaSteamLocal, bibliotecaEpic, IGNORAR } = require('./scanner');
 
 let win;
 let dados = { jogos: [], colecoes: [], config: {} };
@@ -39,6 +39,21 @@ function atualizar() {
       lista.push({ ...(antigos.get(id) || {}), id, nome: g.nome, loja: 'Steam', pasta: '', steamAppId: String(g.appid), naoInstalado: true,
         lancar: { tipo: 'url', alvo: 'steam://install/' + g.appid }, segundosSteam: g.min * 60, ultimaSteam: (g.ultima || 0) * 1000 });
     }
+  }
+  // Biblioteca da Epic: completa capas dos instalados e acrescenta os não instalados.
+  for (const e of bibliotecaEpic()) {
+    const ja = lista.find(j => j.id === e.id) || lista.find(j => j.loja === 'Epic' && j.nome.toLowerCase() === e.nome.toLowerCase());
+    if (ja) {
+      if (!ja.capa && !ja.capaPropria && e.capa) ja.capa = e.capa;
+      if (!ja.hero && e.hero) ja.hero = e.hero;
+      if (!ja.descricao && e.descricao) ja.descricao = e.descricao;
+      continue;
+    }
+    const antigo = antigos.get(e.id) || {};
+    lista.push({ ...antigo, id: e.id, nome: e.nome, loja: 'Epic', pasta: '', naoInstalado: true,
+      capa: antigo.capaPropria ? antigo.capa : (e.capa || antigo.capa), hero: e.hero || antigo.hero,
+      descricao: antigo.descricao || e.descricao, desenvolvedora: antigo.desenvolvedora || e.desenvolvedora,
+      lancar: { tipo: 'url', alvo: `com.epicgames.launcher://apps/${e.ns}%3A${e.id.slice(5)}%3A${e.app}?action=launch&silent=true` } });
   }
   const steam = tempoSteam();
   for (const j of lista) {
@@ -456,41 +471,58 @@ ipcMain.handle('jogo:loja', async (_e, id) => {
 
 // ---- Explorar: catálogo público da Steam + jogos grátis da Epic (sem chave, sem conta) ----
 const arqExplorar = () => path.join(app.getPath('userData'), 'explorar.json');
-const LISTAS = { top_sellers: 'Mais vendidos', new_releases: 'Novidades', specials: 'Promoções', coming_soon: 'Em breve' };
+const LISTAS = { top_sellers: 'Mais vendidos', new_releases: 'Novidades', specials: 'Promoções', coming_soon: 'Em breve', gog: 'Em alta na GOG' };
+const reais = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const capaHeader = id => `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
+function itemGog(p, listas) {
+  const pr = p.price || {};
+  return {
+    loja: 'GOG', id: 'gog-' + p.id, nome: p.title, url: p.storeLink || `https://www.gog.com/game/${p.slug}`,
+    imagem: p.coverHorizontal || '', generos: (p.genres || []).map(g => g.name).slice(0, 3),
+    preco: pr.final ? (pr.finalMoney && Number(pr.finalMoney.amount) === 0 ? 'Grátis' : pr.final) : '',
+    original: pr.discount ? pr.base : '', desconto: pr.discount ? Math.abs(parseInt(pr.discount, 10)) || 0 : 0, listas
+  };
+}
 async function montarExplorar() {
   const cat = await json('https://store.steampowered.com/api/featuredcategories?cc=br&l=portuguese');
   if (!cat) return null;
   const mapa = new Map();
-  for (const [chave, nome] of Object.entries(LISTAS)) {
-    for (const it of ((cat[chave] && cat[chave].items) || [])) {
-      if (!it.id || it.type === 1) continue;
-      const c = mapa.get(it.id) || { id: it.id, nome: it.name, listas: [] };
-      if (!c.listas.includes(chave)) c.listas.push(chave);
-      mapa.set(it.id, c);
-    }
+  const juntar = (id, nome, chave) => {
+    const c = mapa.get(id) || { loja: 'Steam', id, nome, listas: [] };
+    if (!c.listas.includes(chave)) c.listas.push(chave);
+    mapa.set(id, c);
+  };
+  for (const chave of ['top_sellers', 'new_releases', 'specials', 'coming_soon']) {
+    for (const it of ((cat[chave] && cat[chave].items) || [])) if (it.id && it.type !== 1) juntar(it.id, it.name, chave);
   }
-  const itens = [...mapa.values()].slice(0, 60);
+  // Mais vendidos de verdade (lista maior que a dos destaques).
+  const top = await json('https://store.steampowered.com/search/results/?filter=topsellers&json=1&count=60&cc=br&l=portuguese');
+  for (const it of ((top && top.items) || [])) {
+    const m = String(it.logo || '').match(/\/apps\/(\d+)\//);
+    if (m) juntar(Number(m[1]), it.name, 'top_sellers');
+  }
+  const itens = [...mapa.values()].slice(0, 110);
   let i = 0;
-  await Promise.all(Array.from({ length: 5 }, async () => {
+  await Promise.all(Array.from({ length: 6 }, async () => {
     while (i < itens.length) {
       const c = itens[i++];
       const r = await json(`https://store.steampowered.com/api/appdetails?appids=${c.id}&cc=br&l=brazilian`);
       const d = r && r[c.id] && r[c.id].success && r[c.id].data;
-      if (!d) { c.ruim = true; continue; }
-      const cd = (d.content_descriptors && d.content_descriptors.ids) || [];
-      if (d.type !== 'game' || cd.includes(3) || cd.includes(4)) { c.ruim = true; continue; } // só jogos, sem conteúdo adulto explícito
+      const cd = (d && d.content_descriptors && d.content_descriptors.ids) || [];
+      if (!d || d.type !== 'game' || cd.includes(3) || cd.includes(4)) { c.ruim = true; continue; } // só jogos, sem conteúdo adulto explícito
       c.nome = d.name || c.nome;
-      c.imagem = d.header_image || '';
+      c.imagem = d.header_image || capaHeader(c.id);
       c.desc = (d.short_description || '').replace(/<[^>]+>/g, '');
       c.generos = (d.genres || []).map(g => g.description);
       c.lancamento = d.release_date && d.release_date.date || '';
-      c.gratis = !!d.is_free;
       const p = d.price_overview;
       c.preco = d.is_free ? 'Grátis' : p ? p.final_formatted : '';
       c.desconto = p ? p.discount_percent : 0;
       c.original = p && p.discount_percent ? p.initial_formatted : '';
     }
   }));
+  const gog = await json('https://catalog.gog.com/v1/catalog?limit=24&order=desc:trending&productType=in:game&countryCode=BR&currencyCode=BRL');
+  const gogItens = ((gog && gog.products) || []).map(p => itemGog(p, ['gog']));
   const epic = [];
   const ep = await json('https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=pt-BR&country=BR&allowCountries=BR');
   for (const e of ((ep && ep.data && ep.data.Catalog && ep.data.Catalog.searchStore && ep.data.Catalog.searchStore.elements) || [])) {
@@ -502,7 +534,7 @@ async function montarExplorar() {
     const fim = e.promotions.promotionalOffers[0].promotionalOffers[0].endDate;
     epic.push({ nome: e.title, imagem: img.url, slug: String(slug).replace(/\/home$/, ''), ate: fim });
   }
-  return { quando: Date.now(), itens: itens.filter(c => !c.ruim), epic };
+  return { quando: Date.now(), itens: [...itens.filter(c => !c.ruim), ...gogItens], epic };
 }
 ipcMain.handle('explorar:carregar', async (_e, forcar) => {
   let c = null;
@@ -517,7 +549,39 @@ ipcMain.handle('explorar:loja', async (_e, alvo) => {
   let u = null;
   if (/^\d+$/.test(String(alvo.steam || ''))) u = `https://store.steampowered.com/app/${alvo.steam}`;
   else if (/^[a-z0-9-]+$/i.test(String(alvo.epic || ''))) u = `https://store.epicgames.com/pt-BR/p/${alvo.epic}`;
+  else if (/^https:\/\/www\.gog\.com\/[\w\/-]+$/.test(String(alvo.gog || ''))) u = alvo.gog;
+  else if (typeof alvo.epicBusca === 'string') u = 'https://store.epicgames.com/pt-BR/browse?q=' + encodeURIComponent(alvo.epicBusca.slice(0, 80)) + '&sortBy=relevancy';
   if (u) await shell.openExternal(u);
+});
+// Busca em toda a loja da Steam e da GOG (a Epic bloqueia programas; abre no navegador).
+const detalheBusca = new Map();
+ipcMain.handle('explorar:buscar', async (_e, termo) => {
+  const q = String(termo || '').trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const [st, gg] = await Promise.all([
+    json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=br&l=portuguese`),
+    json(`https://catalog.gog.com/v1/catalog?limit=12&query=like:${encodeURIComponent(q)}&order=desc:score&productType=in:game&countryCode=BR&currencyCode=BRL`)
+  ]);
+  const brutos = ((st && st.items) || []).filter(it => it.type === 'app' && !/(soundtrack|\bost\b|artbook|wallpaper)/i.test(it.name));
+  // Confere cada resultado na Steam: só jogos de verdade e sem conteúdo adulto explícito.
+  const detalhes = await Promise.all(brutos.map(async it => {
+    if (detalheBusca.has(it.id)) return detalheBusca.get(it.id);
+    const r = await json(`https://store.steampowered.com/api/appdetails?appids=${it.id}&cc=br&l=brazilian`);
+    const d = r && r[it.id] && r[it.id].success && r[it.id].data;
+    const cd = (d && d.content_descriptors && d.content_descriptors.ids) || [];
+    const info = d ? { ok: d.type === 'game' && !cd.includes(3) && !cd.includes(4), generos: (d.genres || []).map(g => g.description).slice(0, 3), imagem: d.header_image, gratis: !!d.is_free } : { ok: true, generos: [] };
+    detalheBusca.set(it.id, info);
+    return info;
+  }));
+  const steam = brutos.map((it, i) => {
+    const p = it.price, d = detalhes[i];
+    if (!d.ok) return null;
+    const desc = p && p.initial > p.final ? Math.round((1 - p.final / p.initial) * 100) : 0;
+    return { loja: 'Steam', id: it.id, nome: it.name, imagem: d.imagem || capaHeader(it.id), reserva: it.tiny_image || '', generos: d.generos,
+      preco: p ? (p.final ? reais(p.final) : 'Grátis') : d.gratis ? 'Grátis' : '', original: desc ? reais(p.initial) : '', desconto: desc, listas: [] };
+  }).filter(Boolean);
+  const gog = ((gg && gg.products) || []).filter(p => !/\b(demo|soundtrack)\b/i.test(p.title || '')).map(p => itemGog(p, []));
+  return [...steam, ...gog];
 });
 
 // ---- Atualizações pelo GitHub ----

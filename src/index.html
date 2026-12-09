@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https://*.steamstatic.com https://*.epicgames.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https://*.steamstatic.com https://*.epicgames.com https://images.gog-statics.com">
 <title>Ludoteca</title>
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -40,7 +40,14 @@
       <option value="tempo">Mais jogados</option>
       <option value="recente">Jogados há pouco</option>
     </select>
+    <div class="seg" id="seg-inst" role="group" aria-label="Instalação">
+      <button data-inst="todos" class="on">Todos</button><button data-inst="instalados">Instalados</button><button data-inst="nao">Não instalados</button>
+    </div>
     <span id="contagem"></span>
+  </div>
+  <div id="aviso-steam" class="aviso-faixa" hidden>
+    <span><b>Falta a Steam:</b> conecte sua conta para ver também os jogos da Steam que você tem e não instalou.</span>
+    <button id="aviso-steam-ir" class="btn-jogar">Conectar Steam</button><button id="aviso-steam-x" class="btn-fantasma" aria-label="Fechar aviso">Agora não</button>
   </div>
 
   <section id="grade"></section>
@@ -52,6 +59,10 @@
       <div><h1>Explorar</h1><p class="sem" id="ex-sub">Jogos para conhecer, escolhidos pelo que você joga.</p></div>
       <button id="ex-atualizar" class="btn-fantasma">Atualizar lista</button>
     </header>
+    <div class="ex-busca">
+      <input id="ex-q" type="search" placeholder="Buscar qualquer jogo na Steam e na GOG…" autocomplete="off">
+      <button id="ex-epic" class="btn-fantasma" hidden>Procurar na Epic</button>
+    </div>
     <div id="ex-corpo"></div>
   </section>
 

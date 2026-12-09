@@ -97,6 +97,34 @@ function escanearGog() {
   return jogos;
 }
 
+// Biblioteca da Epic: o launcher guarda a lista de jogos da conta (instalados ou não) em catcache.bin.
+function bibliotecaEpic() {
+  const lista = [];
+  let itens = [];
+  try {
+    const bruto = fs.readFileSync('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Catalog\\catcache.bin', 'utf8');
+    itens = JSON.parse(Buffer.from(bruto.trim(), 'base64').toString('utf8'));
+  } catch { return lista; }
+  const vistos = new Set();
+  for (const x of itens) {
+    const cats = (x.categories || []).map(c => c.path);
+    if (!cats.includes('games') || !x.id || !x.title || vistos.has(x.id)) continue;
+    // o arquivo da Epic troca ® e ™ por '?'; tira esses sinais soltos do nome
+    const nome = x.title.replace(/[®™]/g, '').replace(/(?<=[\p{L}\p{N}])\?(?=$|[\s:,])/gu, '').replace(/\s+\?+$/, '').trim();
+    const chave = nome.toLowerCase();
+    if (IGNORAR.test(nome) || /\b(tech beta|playtest|benchmark)\b/i.test(nome) || vistos.has(chave)) continue;
+    vistos.add(x.id); vistos.add(chave);
+    const img = t => ((x.keyImages || []).find(k => k.type === t) || {}).url || '';
+    const app = ((x.releaseInfo || [])[0] || {}).appId || '';
+    lista.push({
+      id: 'epic-' + x.id, nome, ns: x.namespace, app,
+      capa: img('DieselGameBoxTall'), hero: img('DieselGameBox'),
+      desenvolvedora: x.developer || '', descricao: String(x.description || '').replace(/<[^>]+>/g, '').slice(0, 600)
+    });
+  }
+  return lista;
+}
+
 // Conta da Steam que está entrada neste PC (para o Pedro não precisar digitar o número).
 function contaSteamLocal() {
   try {
@@ -146,4 +174,4 @@ function tempoSteam() {
   return mapa;
 }
 
-module.exports = { escanearTudo, tempoSteam, contaSteamLocal, IGNORAR };
+module.exports = { escanearTudo, tempoSteam, contaSteamLocal, bibliotecaEpic, IGNORAR };

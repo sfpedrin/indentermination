@@ -1,5 +1,6 @@
 let dados = { jogos: [], colecoes: [] };
 let filtro = 'todos';        // todos | fav | recentes | oculto | loja:X | col:ID
+let vistaInst = localStorage.getItem('vistaInst') || 'todos'; // todos | instalados | nao
 let abertoId = null;         // jogo aberto na tela do jogo
 let focoId = null;           // jogo mostrado na faixa de destaque
 const $ = s => document.querySelector(s);
@@ -52,7 +53,7 @@ function infoJogo(j) {
   if (ultimaDe(j)) partes.push(`última vez ${quando(ultimaDe(j))}`);
   return partes.join(', ');
 }
-const url = f => 'file:///' + encodeURI(f.replace(/\\/g, '/')).replace(/#/g, '%23');
+const url = f => /^https?:/i.test(f) ? f : 'file:///' + encodeURI(f.replace(/\\/g, '/')).replace(/#/g, '%23');
 const achar = id => dados.jogos.find(j => j.id === id);
 function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
 
@@ -62,8 +63,8 @@ function lista() {
   let r = dados.jogos.filter(j => {
     if (filtro === 'oculto') return j.oculto;
     if (j.oculto) return false;
-    if (filtro === 'todos') return !j.naoInstalado;
-    if (filtro === 'nao-instalados') return j.naoInstalado;
+    if (vistaInst === 'instalados' && j.naoInstalado) return false;
+    if (vistaInst === 'nao' && !j.naoInstalado) return false;
     if (filtro === 'fav') return j.favorito;
     if (filtro === 'recentes') return ultimaDe(j);
     if (filtro.startsWith('loja:')) return j.loja === filtro.slice(5);
@@ -97,12 +98,9 @@ function desenharMenu() {
   const m = $('#menu');
   m.replaceChildren();
   m.append(itemMenu('explorar', 'Explorar', '✦'));
-  m.append(itemMenu('todos', 'Todos os jogos', visiveis.filter(j => !j.naoInstalado).length));
+  m.append(itemMenu('todos', 'Todos os jogos', visiveis.length));
   m.append(itemMenu('fav', 'Favoritos', visiveis.filter(j => j.favorito).length));
   m.append(itemMenu('recentes', 'Jogados há pouco', visiveis.filter(ultimaDe).length));
-
-  const naoInst = visiveis.filter(j => j.naoInstalado).length;
-  if (naoInst) m.append(itemMenu('nao-instalados', 'Na conta, sem instalar', naoInst));
 
   m.append(el('div', 'sec', 'Lojas'));
   const por = {};
@@ -188,7 +186,10 @@ function desenharGrade() {
       : filtro === 'recentes' ? 'Os jogos que você abrir por aqui aparecem nesta lista.'
       : 'Nenhum jogo combina com esse filtro ou busca.';
   }
-  $('#contagem').textContent = `${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}`;
+  const ni = l.filter(j => j.naoInstalado).length;
+  $('#contagem').textContent = `${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}` + (ni && vistaInst === 'todos' ? ` · ${l.length - ni} instalados` : '');
+  document.querySelectorAll('#seg-inst button').forEach(b => b.classList.toggle('on', b.dataset.inst === vistaInst));
+  $('#aviso-steam').hidden = !!(dados.config.contas && dados.config.contas.steam) || localStorage.getItem('avisoSteam') === 'fechado';
 }
 
 function aplicarVista() {
@@ -225,7 +226,7 @@ function desenharJogo() {
   $('#tj-nome').textContent = j.nome;
   const meta = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
   $('#tj-meta').textContent = meta; $('#tj-meta').hidden = !meta;
-  $('#tj-jogar').textContent = j.naoInstalado ? 'Instalar na Steam' : j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
+  $('#tj-jogar').textContent = j.naoInstalado ? 'Instalar na ' + j.loja : j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
   $('#tj-pasta').hidden = !j.pasta;
   $('#tj-loja-btn').hidden = !temLoja(j);
   $('#tj-fav').textContent = j.favorito ? '★ Favorito' : 'Favoritar';
@@ -254,7 +255,7 @@ function desenharJogo() {
   const dl = $('#tj-detalhes'); dl.replaceChildren();
   const linha = (r, v) => { if (v) dl.append(el('dt', '', r), el('dd', '', v)); };
   linha('Loja', j.loja);
-  linha('Origem', j.manual ? 'Adicionado por você' : j.naoInstalado ? 'Da sua conta Steam (não instalado)' : 'Achado sozinho no PC');
+  linha('Origem', j.manual ? 'Adicionado por você' : j.naoInstalado ? `Da sua conta ${j.loja} (não instalado)` : 'Achado sozinho no PC');
   linha('Abre', j.lancar ? (j.lancar.tipo === 'url' ? 'Pela loja' : j.lancar.tipo === 'exe' ? 'Pelo programa' : 'Só abre a pasta') : '');
   linha('Pasta', j.pasta);
   if (j.manual && j.lancar && j.lancar.alvo) linha('Programa', j.lancar.alvo);
@@ -741,9 +742,22 @@ $('#cfg-buscar').addEventListener('click', async () => { dados = await window.ap
 carregar();
 
 
+// ---------- Filtro de instalação e aviso da Steam ----------
+$('#seg-inst').addEventListener('click', e => {
+  const b = e.target.closest('[data-inst]'); if (!b) return;
+  vistaInst = b.dataset.inst; localStorage.setItem('vistaInst', vistaInst); desenharTudo();
+});
+$('#aviso-steam-x').addEventListener('click', () => { localStorage.setItem('avisoSteam', 'fechado'); desenharTudo(); });
+$('#aviso-steam-ir').addEventListener('click', () => { $('#config').click(); abaCfg('contas'); });
+
 // ---------- Explorar ----------
-let exCarregado = false, exDados = null;
-function donoDe(id) { return new Set(dados.jogos.map(j => String(j.steamAppId || ''))).has(String(id)); }
+let exCarregado = false, exDados = null, exAba = 'top_sellers', exBusca = '', exTimer = null;
+const donos = () => new Set(dados.jogos.map(j => String(j.steamAppId || '')).filter(Boolean));
+const nomesDonos = () => new Set(dados.jogos.map(j => j.nome.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')));
+function tenho(c) {
+  if (c.loja === 'Steam' && donos().has(String(c.id))) return true;
+  return nomesDonos().has(String(c.nome || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
+}
 function recomendar(itens) {
   const peso = {};
   for (const j of dados.jogos) { const w = Math.sqrt(tempoDe(j) / 3600 + 1); for (const g of (j.generos || [])) peso[g] = (peso[g] || 0) + w; }
@@ -751,69 +765,99 @@ function recomendar(itens) {
   return itens.map(c => {
     const gs = (c.generos || []).filter(g => peso[g]);
     return { c, pts: gs.reduce((s, g) => s + peso[g] / total, 0), gs: gs.sort((x, y) => peso[y] - peso[x]).slice(0, 2) };
-  }).filter(x => x.pts > 0).sort((x, y) => y.pts - x.pts).slice(0, 8);
+  }).filter(x => x.pts > 0).sort((x, y) => y.pts - x.pts).slice(0, 12);
 }
 function cartaoEx(c, motivo) {
   const b = el('button', 'ex-card');
-  b.dataset.steam = c.id;
-  const img = el('div', 'ex-img'); img.style.backgroundImage = `url("${c.imagem}")`;
+  if (c.loja === 'Steam') b.dataset.steam = c.id;
+  else if (c.loja === 'GOG') b.dataset.gog = c.url;
+  else if (c.loja === 'Epic') b.dataset.epic = c.slug;
+  const img = el('div', 'ex-img');
+  img.style.backgroundImage = [c.imagem, c.reserva].filter(Boolean).map(u => `url("${u}")`).join(', ');
+  img.append(el('span', 'ex-loja', c.loja));
   if (c.desconto) img.append(el('span', 'ex-desc', '-' + c.desconto + '%'));
+  if (tenho(c)) img.append(el('span', 'ex-tenho', 'Na sua biblioteca'));
   const info = el('div', 'ex-info');
   info.append(el('b', '', c.nome));
   if (motivo) info.append(el('span', 'sem ex-motivo', 'Porque você joga ' + motivo.join(' e ')));
   else if ((c.generos || []).length) info.append(el('span', 'sem', c.generos.slice(0, 3).join(' · ')));
   const pr = el('div', 'ex-preco'), v = el('span');
   if (c.original) v.append(el('s', '', c.original));
-  v.append(c.preco || (c.lancamento || 'Em breve'));
+  v.append(c.preco || c.lancamento || 'Ver preço na loja');
   pr.append(v, el('span', 'ir', 'Abrir na loja →'));
   info.append(pr);
   b.append(img, info);
   return b;
 }
-function secaoEx(titulo, sub, cards) {
-  if (!cards.length) return null;
+function secaoEx(titulo, sub, cards, extra) {
+  if (!cards.length && !extra) return null;
   const s = el('section', 'ex-sec');
   s.append(el('h2', '', titulo)); if (sub) s.append(el('p', 'sem', sub));
+  if (extra) s.append(extra);
   const g = el('div', 'ex-grade'); g.append(...cards); s.append(g);
+  if (!cards.length) s.append(el('p', 'sem', 'Nada nesta lista agora.'));
   return s;
 }
 function desenharExplorar() {
+  if (exBusca) return;
   const corpo = $('#ex-corpo'); corpo.replaceChildren();
   if (!exDados) { corpo.append(el('p', 'sem', 'Não consegui buscar os jogos agora. Veja sua internet e toque em "Atualizar lista".')); return; }
-  const itens = exDados.itens.filter(c => !donoDe(c.id));
-  const rec = recomendar(itens);
+  const novos = exDados.itens.filter(c => !tenho(c));
+  const rec = recomendar(novos.filter(c => c.loja === 'Steam'));
+  const usados = new Set(rec.map(x => x.c.id));
   const partes = [];
   partes.push(secaoEx('Recomendados para você', 'Escolhidos pelos tipos de jogo que você mais joga.', rec.map(x => cartaoEx(x.c, x.gs))));
-  if (exDados.epic && exDados.epic.length) {
-    const cs = exDados.epic.map(e => {
-      const b = cartaoEx({ id: '', nome: e.nome, imagem: e.imagem, preco: 'Grátis até ' + new Date(e.ate).toLocaleDateString('pt-BR'), generos: ['Epic Games Store'] });
-      delete b.dataset.steam; b.dataset.epic = e.slug; return b;
-    });
-    partes.push(secaoEx('Grátis agora na Epic', 'Resgate na conta da Epic enquanto durar a oferta.', cs));
-  }
+  // Destaques das lojas: 24 jogos, trocando a lista pelos botões.
+  const chips = el('div', 'ex-chips');
   for (const [k, nome] of Object.entries(exDados.listas)) {
-    partes.push(secaoEx(nome, '', itens.filter(c => c.listas.includes(k)).slice(0, 8).map(c => cartaoEx(c))));
+    const b = el('button', k === exAba ? 'on' : '', nome); b.dataset.exaba = k; chips.append(b);
+  }
+  const dest = novos.filter(c => c.listas.includes(exAba) && !usados.has(c.id)).slice(0, 24);
+  partes.push(secaoEx('Destaques das lojas', 'Para achar qualquer outro jogo, use a busca acima.', dest.map(c => cartaoEx(c)), chips));
+  if (exDados.epic && exDados.epic.length) {
+    partes.push(secaoEx('Grátis agora na Epic', 'Resgate na conta da Epic enquanto durar a oferta.',
+      exDados.epic.map(e => cartaoEx({ loja: 'Epic', slug: e.slug, nome: e.nome, imagem: e.imagem, preco: 'Grátis até ' + new Date(e.ate).toLocaleDateString('pt-BR'), generos: [] }))));
   }
   corpo.append(...partes.filter(Boolean));
-  if (!corpo.children.length) corpo.append(el('p', 'sem', 'Nada novo por aqui agora.'));
-  $('#ex-sub').textContent = 'Jogos da Steam e da Epic. Atualizado ' + quando(exDados.quando) + ' às ' + new Date(exDados.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.';
+  $('#ex-sub').textContent = 'Jogos da Steam, GOG e Epic. Atualizado ' + quando(exDados.quando) + ' às ' + new Date(exDados.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.';
 }
 async function carregarExplorar(forcar) {
   exCarregado = true;
-  $('#ex-corpo').replaceChildren(el('p', 'sem', 'Buscando jogos…'));
+  if (!exBusca) $('#ex-corpo').replaceChildren(el('p', 'sem', 'Buscando jogos…'));
   exDados = await window.api.explorar(forcar);
   desenharExplorar();
 }
+async function buscarExplorar(q) {
+  exBusca = q;
+  $('#ex-epic').hidden = !q;
+  if (!q) { desenharExplorar(); return; }
+  const corpo = $('#ex-corpo');
+  corpo.replaceChildren(el('p', 'sem', `Procurando "${q}" na Steam e na GOG…`));
+  const r = await window.api.buscarLojas(q);
+  if (exBusca !== q) return; // o Pedro já digitou outra coisa
+  corpo.replaceChildren();
+  const sec = secaoEx(`Resultados para "${q}"`, r.length ? `${r.length} ${r.length === 1 ? 'jogo encontrado' : 'jogos encontrados'}. Para a Epic, toque em "Procurar na Epic".` : '', r.map(c => cartaoEx(c)));
+  if (sec) corpo.append(sec);
+  if (!r.length) corpo.append(el('p', 'sem', 'Nenhum jogo encontrado na Steam nem na GOG. Confira o nome ou tente na Epic.'));
+}
+$('#ex-q').addEventListener('input', e => {
+  clearTimeout(exTimer);
+  const q = e.target.value.trim();
+  exTimer = setTimeout(() => buscarExplorar(q.length >= 2 ? q : ''), 450);
+});
+$('#ex-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(exTimer); buscarExplorar(e.target.value.trim()); } });
+$('#ex-epic').addEventListener('click', () => window.api.abrirLojaExplorar({ epicBusca: exBusca }));
 $('#ex-atualizar').addEventListener('click', () => carregarExplorar(true));
 $('#ex-corpo').addEventListener('click', e => {
+  const t = e.target.closest('[data-exaba]');
+  if (t) { exAba = t.dataset.exaba; desenharExplorar(); return; }
   const c = e.target.closest('.ex-card'); if (!c) return;
-  window.api.abrirLojaExplorar({ steam: c.dataset.steam, epic: c.dataset.epic });
+  window.api.abrirLojaExplorar({ steam: c.dataset.steam, epic: c.dataset.epic, gog: c.dataset.gog });
 });
-
 
 // ---------- Contas conectadas ----------
 const LOJAS_CONTAS = [
-  { nome: 'Epic Games', loja: 'Epic', cor: '#2b2b2f', sigla: 'E', nota: 'A Epic não oferece acesso oficial à lista de jogos da conta. Os instalados aparecem sozinhos, e os grátis da semana ficam em Explorar.' },
+  { nome: 'Epic Games', loja: 'Epic', cor: '#2b2b2f', sigla: 'E', nota: 'Conectada pelo próprio launcher da Epic neste PC: aparecem os instalados e os que você tem na conta. Abra o launcher da Epic de vez em quando para a lista ficar em dia.' },
   { nome: 'GOG', loja: 'GOG', cor: '#7c3aed', sigla: 'G', nota: 'Os jogos instalados aparecem sozinhos. A GOG não tem login oficial para programas de terceiros.' },
   { nome: 'EA App', loja: 'EA', cor: '#e5484d', sigla: 'EA', nota: 'Os jogos instalados aparecem sozinhos.' },
   { nome: 'Ubisoft Connect', loja: 'Ubisoft', cor: '#2f6fe4', sigla: 'U', nota: 'Os jogos instalados aparecem sozinhos.' },
@@ -861,9 +905,9 @@ async function abrirContas() {
   st.append(topo, corpo); lista.append(st);
 
   for (const l of LOJAS_CONTAS) {
-    const n = info.instalados[l.loja] || 0;
+    const n = info.instalados[l.loja] || 0, tot = dados.jogos.filter(j => j.loja === l.loja).length;
     const c = el('div', 'ct-card'), t = el('div', 'ct-topo'), x = el('div', 'ct-nome');
-    x.append(el('b', '', l.nome), el('span', 'sem', n ? `${n} ${n === 1 ? 'jogo instalado aparece' : 'jogos instalados aparecem'} na Ludoteca.` : 'Nenhum jogo instalado encontrado.'));
+    x.append(el('b', '', l.nome), el('span', 'sem', tot > n ? `${tot} jogos na biblioteca, ${n} instalados.` : n ? `${n} ${n === 1 ? 'jogo instalado aparece' : 'jogos instalados aparecem'} na Ludoteca.` : 'Nenhum jogo encontrado.'));
     t.append(ico(l.cor, l.sigla), x);
     c.append(t, el('p', 'sem ct-corpo', l.nota)); lista.append(c);
   }
