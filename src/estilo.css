@@ -584,17 +584,17 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 #abertura.fim{opacity:0;pointer-events:none}
 .olhos{position:relative;width:min(58vw,860px);overflow:visible}
 .ab-aura{position:absolute;left:50%;top:50%;width:min(80vw,1100px);aspect-ratio:2.4;transform:translate(-50%,-50%) scale(.6);border-radius:50%;
-  background:radial-gradient(closest-side,rgba(150,50,255,.22),rgba(90,20,170,.08) 55%,transparent);filter:blur(30px);opacity:0}
+  background:radial-gradient(closest-side,rgba(255,30,30,.2),rgba(150,0,20,.08) 55%,transparent);filter:blur(30px);opacity:0}
 .ab-poeira{position:absolute;inset:0;pointer-events:none}
-.ab-poeira i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#d88bff;box-shadow:0 0 8px #b04dff;opacity:0}
+.ab-poeira i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#ff8a6a;box-shadow:0 0 8px #ff2a1a;opacity:0}
 .olho{transform-box:fill-box;transform-origin:50% 62%;opacity:0}
 .palpebra{transform-box:fill-box;transform-origin:50% 62%}
-.olho .halo{fill:#b84bff;opacity:.8}
+.olho .halo{fill:#ff1f1f;opacity:.8}
 .olho .iris{fill:url(#ol-luz)}
-.olho .borda{fill:none;stroke:#ffe9fb;stroke-width:2;stroke-linecap:round;opacity:.55}
+.olho .borda{fill:none;stroke:#ffe6d6;stroke-width:2;stroke-linecap:round;opacity:.55}
 .olho .anel{fill:url(#ol-anel);opacity:.9}
 .olho .pupila{transform-box:fill-box;transform-origin:center}
-.olho .pupila ellipse{fill:#12021c}
+.olho .pupila ellipse{fill:#140003}
 .olho .brilho{fill:#fff;opacity:.85}
 
 /* linha do tempo */
