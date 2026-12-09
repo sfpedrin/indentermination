@@ -294,3 +294,169 @@ dialog#cfg[open]{display:flex}
 .ct-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .ct-estado{font-size:12px;padding:3px 10px;border-radius:20px;background:var(--elevado);color:var(--suave);white-space:nowrap}
 .ct-estado.on{background:rgba(63,163,77,.18);color:#6fd47d}
+
+
+/* =====================================================================
+   VIDRO AURORA: fundo de luzes vivas e painéis de vidro fosco
+   ===================================================================== */
+:root{
+  --vidro:color-mix(in srgb,var(--painel) 52%,transparent);
+  --vidro-forte:color-mix(in srgb,var(--painel) 80%,transparent);
+  --borda-vidro:color-mix(in srgb,var(--texto) 11%,transparent);
+  --brilho-vidro:inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent);
+  --leve:color-mix(in srgb,var(--texto) 5%,transparent);
+  --leve2:color-mix(in srgb,var(--texto) 10%,transparent);
+  --acento-texto:#0a0c12;
+  --b1:#7b5cff;--b2:#12c2b0;--b3:#ff4fa3;
+  --mola:cubic-bezier(.2,.8,.2,1);
+}
+body{padding:38px 12px 12px;gap:12px;background:var(--fundo)}
+
+/* Luzes do fundo */
+#aurora{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+#aurora i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(80px);opacity:.68;will-change:transform;animation:deriva 40s ease-in-out infinite alternate}
+#aurora i:nth-child(1){background:radial-gradient(circle,var(--b1),transparent 64%);left:-18vmax;top:-24vmax}
+#aurora i:nth-child(2){background:radial-gradient(circle,var(--b2),transparent 64%);right:-22vmax;top:6vmax;animation-duration:52s;animation-delay:-14s}
+#aurora i:nth-child(3){background:radial-gradient(circle,var(--b3),transparent 64%);left:22vmax;bottom:-36vmax;opacity:.38;animation-duration:61s;animation-delay:-30s}
+#aurora .grao{inset:0;width:auto;height:auto;border-radius:0;filter:none;opacity:.07;animation:none;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes deriva{0%{transform:translate(0,0) scale(1)}50%{transform:translate(9vmax,5vmax) scale(1.14)}100%{transform:translate(-7vmax,11vmax) scale(.94)}}
+body.fundo-parado #aurora i{animation:none}
+body.tema-claro #aurora i{opacity:.32}
+body.tem-imagem #aurora{display:none}
+
+/* Barra da janela (área de arrastar) */
+#barra-janela{position:fixed;top:0;left:0;right:0;height:38px;-webkit-app-region:drag;z-index:20}
+
+/* Painéis de vidro */
+#lateral,main{position:relative;z-index:1;background:var(--vidro);backdrop-filter:blur(28px) saturate(150%);border:1px solid var(--borda-vidro);border-radius:22px;
+  box-shadow:var(--brilho-vidro),0 24px 60px -28px rgba(0,0,0,.7)}
+#lateral{width:240px;padding:20px 12px 14px}
+main{overflow:hidden}
+
+/* Marca */
+.marca{font-size:21px;gap:11px}
+.marca i{width:14px;height:14px;border-radius:4px;background:conic-gradient(from 210deg,var(--b1),var(--acento),var(--b2),var(--b3),var(--b1));box-shadow:0 0 18px color-mix(in srgb,var(--acento) 60%,transparent);animation:girar 14s linear infinite}
+@keyframes girar{to{transform:rotate(405deg)}}
+
+/* Menu */
+.item{border-radius:12px;padding:9px 12px;transition:background .2s,color .2s,transform .2s var(--mola)}
+.item .rot{display:flex;align-items:center;gap:11px;min-width:0}
+.item .ico{width:18px;height:18px;flex:none;opacity:.85}
+.ico-loja{width:18px;height:18px;flex:none;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;color:#fff;background:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.item:hover{background:var(--leve);transform:translateX(2px)}
+.item.ativo{background:var(--leve2);color:var(--texto);box-shadow:var(--brilho-vidro)}
+.item.ativo::before{left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--acento);box-shadow:0 0 12px var(--acento)}
+.item.ativo .ico{opacity:1;color:var(--acento)}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.nova-col{border-color:var(--borda-vidro);border-radius:12px}
+
+/* Botões */
+.btn-jogar{background:var(--acento);color:var(--acento-texto);border-radius:999px;padding:12px 30px;letter-spacing:.01em;
+  box-shadow:0 10px 26px -10px color-mix(in srgb,var(--acento) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .2s var(--mola),box-shadow .2s,filter .2s}
+.btn-jogar:hover{background:var(--acento);filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 14px 32px -10px color-mix(in srgb,var(--acento) 90%,transparent),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-jogar:active{transform:translateY(0) scale(.97)}
+.btn-jogar:disabled{filter:saturate(.4) brightness(.8);cursor:default}
+.btn-fantasma{border-radius:999px;background:var(--leve);border:1px solid var(--borda-vidro);backdrop-filter:blur(10px);transition:background .2s,border-color .2s,transform .2s var(--mola)}
+.btn-fantasma:hover{background:var(--leve2);border-color:color-mix(in srgb,var(--acento) 55%,transparent);transform:translateY(-1px)}
+.btn-fantasma:active{transform:scale(.97)}
+.rodape .btn-fantasma{border-radius:14px;text-align:left;padding:10px 14px}
+
+/* Destaque como cartão de vidro com arte */
+#destaque{margin:14px 14px 4px;border-radius:20px;height:290px;padding:0 36px 32px;box-shadow:inset 0 0 0 1px var(--borda-vidro);
+  background:
+    radial-gradient(60% 90% at 88% 10%,hsl(var(--matiz) 85% 58% / .85),transparent 60%),
+    radial-gradient(50% 80% at 60% 110%,hsl(calc(var(--matiz) + 70) 85% 55% / .7),transparent 60%),
+    radial-gradient(45% 70% at 20% 0%,hsl(calc(var(--matiz) + 150) 80% 50% / .55),transparent 60%),
+    linear-gradient(135deg,hsl(var(--matiz) 50% 14%),hsl(calc(var(--matiz) + 40) 45% 9%))}
+#destaque::after{display:none}
+#destaque.com-hero::before{background:linear-gradient(90deg,rgba(6,7,12,.9) 0%,rgba(6,7,12,.5) 45%,rgba(6,7,12,.05)),linear-gradient(0deg,rgba(6,7,12,.55),transparent 55%)}
+#d-loja{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px)}
+#d-nome{font-size:56px;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+.d-texto{animation:none}
+
+/* Barra de busca e filtros */
+.barra{padding:12px 28px 14px}
+#busca,#ordem,.ex-busca input,#tj-nota,#tj-nova-etiqueta,dialog input,dialog select,.ct-card input{background-color:var(--leve);border:1px solid var(--borda-vidro);border-radius:14px;color:var(--texto);transition:border-color .2s,box-shadow .2s,background-color .2s}
+#busca:focus,.ex-busca input:focus,#tj-nota:focus,#tj-nova-etiqueta:focus,dialog input:focus,.ct-card input:focus{border-color:color-mix(in srgb,var(--acento) 70%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--acento) 18%,transparent);background-color:var(--leve2);outline:none}
+#ordem option,dialog select option{background:var(--painel);color:var(--texto)}
+.seg{background:var(--leve);border-color:var(--borda-vidro);border-radius:999px}
+.seg button{border-radius:999px;transition:background .2s,color .2s}
+.seg button.on{background:var(--acento);color:var(--acento-texto);box-shadow:0 6px 16px -8px var(--acento)}
+
+/* Vitrine */
+#grade{padding:6px 28px 40px;gap:28px 22px}
+.poster{border-radius:var(--raio);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 14px 30px -16px rgba(0,0,0,.9);transition:transform .35s var(--mola),box-shadow .35s}
+.poster::before{content:"";position:absolute;inset:-20%;z-index:2;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);transform:translateX(-80%);transition:transform .8s var(--mola)}
+.poster .chip,.poster .estrela{z-index:3}
+.poster .chip{background:rgba(8,9,14,.55);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px);border-radius:999px;padding:3px 9px}
+.jogo:hover .poster,.jogo:focus-visible .poster{transform:translateY(-6px) scale(1.02);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 0 0 2px color-mix(in srgb,var(--acento) 85%,transparent),0 22px 44px -14px hsl(var(--h) 90% 50% / .6)}
+.jogo:hover .poster::before,.jogo:focus-visible .poster::before{transform:translateX(80%)}
+.jogo{animation:subir .45s var(--mola) both;animation-delay:calc(var(--i,0) * 22ms)}
+.nao-inst .poster{filter:saturate(.6) brightness(.82)}
+.nao-inst:hover .poster{filter:none}
+@keyframes subir{from{opacity:0;transform:translateY(10px)}}
+#grade.lista .jogo{background:var(--leve);border:1px solid transparent;border-radius:14px}
+#grade.lista .jogo:hover{background:var(--leve2);border-color:var(--borda-vidro)}
+
+/* Trocas de tela */
+#biblioteca,#explorar,#tela-jogo{animation:entrar .4s var(--mola)}
+@keyframes entrar{from{opacity:0;transform:translateY(8px);filter:blur(4px)}}
+
+/* Tela do jogo */
+#tj-hero{margin:14px 14px 0;border-radius:20px;box-shadow:inset 0 0 0 1px var(--borda-vidro)}
+#tj-hero::after{background:linear-gradient(transparent,rgba(6,7,12,.35))}
+.tj-corpo{padding:22px 32px 60px}
+.stat,.ex-card,.ct-card,.up-cartao,.up-nova{background:var(--leve);border:1px solid var(--borda-vidro);border-radius:18px;box-shadow:var(--brilho-vidro)}
+.stat b{color:var(--texto)}
+#tj-poster{border-radius:16px;box-shadow:0 20px 40px -12px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,255,255,.15)}
+.chip-e{border-radius:999px;background:var(--leve);border-color:var(--borda-vidro);padding:5px 12px;transition:border-color .2s,background .2s}
+.chip-e.on{background:color-mix(in srgb,var(--acento) 22%,transparent);border-color:var(--acento)}
+
+/* Explorar */
+#explorar{padding:26px 30px 60px}
+.ex-busca input{border-radius:16px}
+.ex-card{transition:transform .3s var(--mola),border-color .3s,box-shadow .3s}
+.ex-card:hover,.ex-card:focus-visible{transform:translateY(-4px);border-color:color-mix(in srgb,var(--acento) 70%,transparent);box-shadow:0 20px 40px -18px color-mix(in srgb,var(--acento) 45%,transparent)}
+.ex-img{border-radius:14px 14px 0 0}
+.ex-loja,.ex-tenho{border-radius:999px;backdrop-filter:blur(8px)}
+.ex-tenho{background:var(--acento);color:var(--acento-texto)}
+.ex-desc{background:var(--acento);color:var(--acento-texto);border-radius:999px}
+.ex-chips button{border-radius:999px;background:var(--leve);border-color:var(--borda-vidro);transition:background .2s,color .2s}
+.ex-chips button.on{background:var(--acento);border-color:var(--acento);color:var(--acento-texto)}
+.ex-preco .ir{color:var(--acento)}
+.aviso-faixa{margin:0 28px 14px;border-radius:16px;background:color-mix(in srgb,var(--acento) 10%,var(--leve));border-color:color-mix(in srgb,var(--acento) 40%,transparent);backdrop-filter:blur(12px)}
+
+/* Janelas: diálogo, aparência, avisos */
+dialog{background:var(--vidro-forte);backdrop-filter:blur(34px) saturate(160%);border:1px solid var(--borda-vidro);border-radius:24px;box-shadow:var(--brilho-vidro),0 40px 100px -20px rgba(0,0,0,.85)}
+dialog[open]{animation:surgir .34s var(--mola)}
+dialog::backdrop{background:rgba(4,5,9,.45);backdrop-filter:blur(6px)}
+@keyframes surgir{from{opacity:0;transform:translateY(12px) scale(.97)}}
+.cfg-topo,.cfg-abas{border-color:var(--borda-vidro)}
+.aba{border-radius:12px}
+.aba.on{background:var(--leve2)}
+.aba.on::before{box-shadow:0 0 10px var(--acento)}
+#aparencia{top:46px;right:12px;bottom:12px;height:auto;border-radius:22px;background:var(--vidro-forte);backdrop-filter:blur(34px) saturate(160%);border:1px solid var(--borda-vidro);box-shadow:var(--brilho-vidro),0 30px 80px -20px rgba(0,0,0,.8);transform:translateX(calc(100% + 24px))}
+#veu{background:rgba(4,5,9,.35);backdrop-filter:blur(3px)}
+.tema,.opcao{border-radius:14px;border-color:var(--borda-vidro);background:var(--leve)}
+.tema i{border-radius:9px}
+#aviso{background:var(--vidro-forte);backdrop-filter:blur(24px);border-radius:16px;border-color:color-mix(in srgb,var(--acento) 60%,transparent)}
+#dicas{background:var(--vidro-forte);border-color:var(--borda-vidro);backdrop-filter:blur(20px)}
+.up-logo{background:conic-gradient(from 210deg,var(--b1),var(--acento),var(--b2),var(--b3),var(--b1));color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.up-barra{background:var(--leve2)}
+.up-barra i{background:linear-gradient(90deg,var(--b1),var(--acento))}
+.ct-ico{border-radius:13px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 18px -8px rgba(0,0,0,.7)}
+.ct-estado.on{background:color-mix(in srgb,var(--acento) 18%,transparent);color:var(--acento)}
+
+/* Rolagem fina */
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--texto) 16%,transparent);border-radius:9px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--texto) 28%,transparent)}
+
+@media (prefers-reduced-motion:reduce){
+  #aurora i,.marca i{animation:none}
+  .jogo,#biblioteca,#explorar,#tela-jogo,dialog[open]{animation:none}
+  .poster::before{display:none}
+}

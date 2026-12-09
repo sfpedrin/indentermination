@@ -80,10 +80,24 @@ function lista() {
 }
 
 // ---------- Menu lateral ----------
+const ICONES = {
+  explorar: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>',
+  todos: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  fav: '<path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6L12 4Z"/>',
+  recentes: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  oculto: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><path d="m4 4 16 16"/>',
+  col: '<path d="M3.5 7.5a2 2 0 0 1 2-2H10l2 2h6.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9Z"/>'
+};
+const CORES_LOJA = { Steam: '#1b6fa8', Epic: '#3a3a44', GOG: '#7c3aed', Xbox: '#2e8b57', EA: '#e5484d', Ubisoft: '#2f6fe4', Amazon: '#f08a00', Manual: '#8a7f6a' };
+function iconeDe(id) {
+  if (id.startsWith('loja:')) { const l = id.slice(5); return `<i class="ico-loja" style="--c:${CORES_LOJA[l] || '#555'}">${l[0]}</i>`; }
+  const d = ICONES[id.startsWith('col:') ? 'col' : id];
+  return d ? `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>` : '';
+}
 function itemMenu(id, rotulo, n, apagavel) {
   const b = el('button', 'item' + (filtro === id ? ' ativo' : ''));
   b.dataset.filtro = id;
-  b.append(el('span', '', rotulo));
+  const rot = el('span', 'rot'); rot.innerHTML = iconeDe(id); rot.append(rotulo); b.append(rot);
   const dir = el('span', '', String(n));
   if (apagavel) {
     const x = el('span', 'apagar', '×');
@@ -176,7 +190,7 @@ function desenharGrade() {
     const lojas = [...new Set(l.map(j => j.loja))];
     for (const loja of lojas) g.append(prateleira(loja, l.filter(j => j.loja === loja)));
   } else {
-    for (const j of l) g.append(criarCard(j));
+    l.forEach((j, i) => { const c = criarCard(j); c.style.setProperty('--i', Math.min(i, 14)); g.append(c); });
   }
   if (pedirEntrada) { pedirEntrada = false; entrada(g); }
   const v = $('#vazio');
@@ -498,11 +512,12 @@ window.api.aoMudar(d => { dados = d; desenharDestaque(); if (abertoId) desenharJ
 
 // ---------- Aparência ----------
 const TEMAS = {
-  'meia-noite': { nome: 'Meia-noite', fundo: '#090b11', painel: '#0f121b', elevado: '#161a26', linha: '#202637', texto: '#ece9e2', suave: '#8d93a8', acento: '#4d7cff' },
-  'carvao':     { nome: 'Carvão',     fundo: '#0e0e10', painel: '#151517', elevado: '#1e1e21', linha: '#2a2a2e', texto: '#efede8', suave: '#9a9aa2', acento: '#ffb020' },
-  'floresta':   { nome: 'Floresta',   fundo: '#08100c', painel: '#0d1812', elevado: '#14231b', linha: '#1e3328', texto: '#e8efe9', suave: '#85a090', acento: '#3ddc97' },
-  'brasa':      { nome: 'Brasa',      fundo: '#110a0b', painel: '#1a1011', elevado: '#241618', linha: '#3a2326', texto: '#f1e9e6', suave: '#a58f8b', acento: '#ff5d4a' },
-  'claro':      { nome: 'Claro',      fundo: '#f2f0eb', painel: '#ffffff', elevado: '#ebe8e1', linha: '#d9d5cb', texto: '#1b1d26', suave: '#6a6e80', acento: '#3b5bdb' },
+  'aurora':     { nome: 'Aurora',     fundo: '#06070c', painel: '#151a2a', elevado: '#1f2538', linha: '#2b3149', texto: '#f3f2ee', suave: '#9ba1b9', acento: '#c8f560', luzes: ['#7b5cff', '#12c2b0', '#ff4fa3'] },
+  'meia-noite': { nome: 'Meia-noite', fundo: '#090b11', painel: '#0f121b', elevado: '#161a26', linha: '#202637', texto: '#ece9e2', suave: '#8d93a8', acento: '#4d7cff', luzes: ['#3d5bff', '#7a3cff', '#00a3ff'] },
+  'carvao':     { nome: 'Carvão',     fundo: '#0e0e10', painel: '#151517', elevado: '#1e1e21', linha: '#2a2a2e', texto: '#efede8', suave: '#9a9aa2', acento: '#ffb020', luzes: ['#ff9a1f', '#ff4d4d', '#6b5cff'] },
+  'floresta':   { nome: 'Floresta',   fundo: '#08100c', painel: '#0d1812', elevado: '#14231b', linha: '#1e3328', texto: '#e8efe9', suave: '#85a090', acento: '#3ddc97', luzes: ['#2fd38a', '#0fa3a3', '#a3e635'] },
+  'brasa':      { nome: 'Brasa',      fundo: '#110a0b', painel: '#1a1011', elevado: '#241618', linha: '#3a2326', texto: '#f1e9e6', suave: '#a58f8b', acento: '#ff5d4a', luzes: ['#ff5d4a', '#ff2e7e', '#ffb020'] },
+  'claro':      { nome: 'Claro',      fundo: '#f2f0eb', painel: '#ffffff', elevado: '#ebe8e1', linha: '#d9d5cb', texto: '#1b1d26', suave: '#6a6e80', acento: '#3b5bdb', luzes: ['#a5b4fc', '#f9a8d4', '#5eead4'] },
 };
 const FONTES = {
   padrao:  { nome: 'Padrão',  titulo: '"Bahnschrift","Segoe UI",sans-serif', corpo: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif' },
@@ -510,14 +525,16 @@ const FONTES = {
   classica:{ nome: 'Clássica',titulo: 'Georgia,"Times New Roman",serif', corpo: '"Segoe UI",system-ui,sans-serif' },
   tecnica: { nome: 'Técnica', titulo: 'Consolas,"Cascadia Mono",monospace', corpo: 'Consolas,"Cascadia Mono",monospace' },
 };
-const CANTOS = { retos: ['Retos', '2px'], suaves: ['Suaves', '10px'], redondos: ['Redondos', '20px'] };
+const CANTOS = { retos: ['Retos', '4px'], suaves: ['Suaves', '14px'], redondos: ['Redondos', '24px'] };
+const MOVIMENTOS = { vivo: 'Em movimento', parado: 'Paradas' };
 const LAYOUTS = { vitrine: 'Vitrine', lista: 'Lista', prateleiras: 'Prateleiras' };
 const FAIXAS = { arte: 'Arte do jogo', lisa: 'Só cor' };
 
 function visual() {
   const v = (dados.config && dados.config.visual) || {};
   return {
-    tema: TEMAS[v.tema] ? v.tema : 'meia-noite',
+    tema: TEMAS[v.tema] ? v.tema : 'aurora',
+    movimento: MOVIMENTOS[v.movimento] ? v.movimento : 'vivo',
     acento: v.acento || null,
     fonte: FONTES[v.fonte] ? v.fonte : 'padrao',
     cantos: CANTOS[v.cantos] ? v.cantos : 'suaves',
@@ -527,10 +544,23 @@ function visual() {
     fundoImagem: v.fundoImagem || null,
   };
 }
+function textoSobre(hex) {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  if (isNaN(n)) return '#ffffff';
+  const l = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+  return l > 0.62 ? '#0a0c12' : '#ffffff';
+}
 function aplicarVisual() {
   const v = visual(), tm = TEMAS[v.tema], r = document.documentElement.style;
   for (const k of ['fundo', 'painel', 'elevado', 'linha', 'texto', 'suave']) r.setProperty('--' + k, tm[k]);
-  r.setProperty('--acento', v.acento || tm.acento);
+  const ac = v.acento || tm.acento;
+  r.setProperty('--acento', ac);
+  r.setProperty('--acento-texto', textoSobre(ac));
+  tm.luzes.forEach((c, i) => r.setProperty('--b' + (i + 1), c));
+  document.body.className = document.body.className.replace(/\btema-\S+/g, '').trim();
+  document.body.classList.add('tema-' + v.tema);
+  document.body.classList.toggle('fundo-parado', v.movimento === 'parado');
+  if (window.api.corJanela) window.api.corJanela(tm.texto);
   r.setProperty('--titulo', FONTES[v.fonte].titulo);
   r.setProperty('--corpo', FONTES[v.fonte].corpo);
   r.setProperty('--raio', CANTOS[v.cantos][1]);
@@ -558,6 +588,7 @@ function desenharAparencia() {
   }
   $('#a-acento').value = v.acento || TEMAS[v.tema].acento;
   opcoes('#a-layout', LAYOUTS, v.layout, 'layout', x => x);
+  opcoes('#a-movimento', MOVIMENTOS, v.movimento, 'movimento', x => x);
   opcoes('#a-fonte', FONTES, v.fonte, 'fonte', x => x.nome);
   opcoes('#a-cantos', CANTOS, v.cantos, 'cantos', x => x[0]);
   opcoes('#a-faixa', FAIXAS, v.faixa, 'faixa', x => x);

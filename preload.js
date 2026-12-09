@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('api', {
   salvarTeclado: c => ipcRenderer.invoke('teclado:salvar', c),
   removerJogo: id => ipcRenderer.invoke('jogo:remover', id),
   aoAvisar: cb => ipcRenderer.on('aviso', (_e, m) => cb(m)),
+  corJanela: c => ipcRenderer.invoke('janela:cores', c),
   versao: () => ipcRenderer.invoke('app:versao'),
   aoMudar: cb => ipcRenderer.on('dados:mudou', (_e, d) => cb(d)),
 });

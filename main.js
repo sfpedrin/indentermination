@@ -929,6 +929,7 @@ app.on('second-instance', () => mostrarJanela());
 
 // ---- Iniciar com o Windows ----
 const opcoesInicio = abrir => ({ openAtLogin: abrir, path: process.execPath, args: app.isPackaged ? ['--oculto'] : [app.getAppPath(), '--oculto'] });
+ipcMain.handle('janela:cores', (_e, simbolo) => { try { win.setTitleBarOverlay({ color: 'rgba(0,0,0,0)', symbolColor: /^#[0-9a-f]{6}$/i.test(simbolo) ? simbolo : '#e9e9f2', height: 38 }); } catch {} });
 ipcMain.handle('app:versao', () => app.getVersion());
 ipcMain.handle('inicio:ler', () => !!dados.config.iniciarComWindows);
 ipcMain.handle('inicio:salvar', (_e, abrir) => {
@@ -941,6 +942,11 @@ ipcMain.handle('inicio:salvar', (_e, abrir) => {
 app.whenReady().then(() => {
   backupDiario();
   dados = carregarArquivo();
+  if (!dados.config.migradoAurora) { // visual novo: quem usava o tema padrão antigo passa para o Aurora
+    const v = dados.config.visual = dados.config.visual || {};
+    if (!v.tema || v.tema === 'meia-noite') { v.tema = 'aurora'; delete v.acento; }
+    dados.config.migradoAurora = true; salvar();
+  }
   if (!dados.config.migradoLudoteca) { // limpa o registro de início automático com o nome antigo do app
     app.setLoginItemSettings({ openAtLogin: false, name: 'electron.app.Biblioteca de Jogos' });
     dados.config.migradoLudoteca = true; salvar();
@@ -951,7 +957,9 @@ app.whenReady().then(() => {
     show: !escondido,
     icon: path.join(__dirname, 'icone.png'),
     width: 1440, height: 900, minWidth: 980, minHeight: 640,
-    backgroundColor: '#090b11', title: 'Ludoteca', autoHideMenuBar: true,
+    backgroundColor: '#06070c', title: 'Ludoteca', autoHideMenuBar: true,
+    // Barra de título integrada: os botões do Windows ficam por cima do vidro.
+    titleBarStyle: 'hidden', titleBarOverlay: { color: 'rgba(0,0,0,0)', symbolColor: '#e9e9f2', height: 38 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
