@@ -254,7 +254,7 @@ ipcMain.handle('capa:pesquisar', async (_e, termo) => {
   const q = String(termo || '').trim().slice(0, 80);
   if (q.length < 2) return [];
   const r = await json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=br&l=portuguese`);
-  return ((r && r.items) || []).filter(x => x.type === 'app' && !/(soundtrack|bostb|artbook|wallpaper)/i.test(x.name)).slice(0, 12).map(x => ({ id: x.id, nome: x.name, imagem: `https://cdn.cloudflare.steamstatic.com/steam/apps/${x.id}/header.jpg` }));
+  return ((r && r.items) || []).filter(x => x.type === 'app' && !/(soundtrack|\bost\b|artbook|wallpaper)/i.test(x.name)).slice(0, 12).map(x => ({ id: x.id, nome: x.name, imagem: `https://cdn.cloudflare.steamstatic.com/steam/apps/${x.id}/header.jpg` }));
 });
 ipcMain.handle('capa:aplicar', async (_e, id, appid) => {
   const j = achar(id);
