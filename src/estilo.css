@@ -290,3 +290,7 @@ dialog#cfg[open]{display:flex}
 .ex-chips button:focus-visible{outline:2px solid var(--acento-brilho);outline-offset:2px}
 .ex-loja{position:absolute;left:10px;top:10px;background:rgba(9,11,17,.78);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px}
 .ex-tenho{position:absolute;left:10px;bottom:10px;background:var(--acento);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px}
+
+.ct-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ct-estado{font-size:12px;padding:3px 10px;border-radius:20px;background:var(--elevado);color:var(--suave);white-space:nowrap}
+.ct-estado.on{background:rgba(63,163,77,.18);color:#6fd47d}

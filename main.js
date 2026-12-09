@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut, session } = require('electron');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
@@ -38,6 +38,18 @@ function atualizar() {
       if (ids.has(id) || !g.nome || IGNORAR.test(g.nome)) continue;
       lista.push({ ...(antigos.get(id) || {}), id, nome: g.nome, loja: 'Steam', pasta: '', steamAppId: String(g.appid), naoInstalado: true,
         lancar: { tipo: 'url', alvo: 'steam://install/' + g.appid }, segundosSteam: g.min * 60, ultimaSteam: (g.ultima || 0) * 1000 });
+    }
+  }
+  // Jogos da conta GOG (entrando pelo site da GOG) que não estão instalados.
+  const cg = dados.config.contas && dados.config.contas.gog;
+  if (cg && Array.isArray(cg.jogos)) {
+    for (const g of cg.jogos) {
+      const id = 'gog-' + g.id;
+      if (ids.has(id) || !g.nome || IGNORAR.test(g.nome)) continue;
+      const antigo = antigos.get(id) || {};
+      lista.push({ ...antigo, id, nome: g.nome, loja: 'GOG', pasta: '', naoInstalado: true,
+        capa: antigo.capaPropria ? antigo.capa : (antigo.capa || g.imagem), hero: antigo.hero || g.imagem,
+        lancar: { tipo: 'url', alvo: g.url || 'https://www.gog.com/pt/account' } });
     }
   }
   // Biblioteca da Epic: completa capas dos instalados e acrescenta os não instalados.
@@ -415,7 +427,7 @@ app.on('before-quit', () => { saindo = true; pararLeitor(); globalShortcut.unreg
 
 const CAMPOS = ['favorito', 'etiquetas', 'nota', 'colecoes', 'oculto', 'nome'];
 
-ipcMain.handle('biblioteca:carregar', () => { const d = atualizar(); buscarCapas(); return d; });
+ipcMain.handle('biblioteca:carregar', () => { const d = atualizar(); buscarCapas(); revisarContas(); return d; });
 
 ipcMain.handle('jogo:salvar', (_e, id, patch) => {
   const j = achar(id);
@@ -652,42 +664,149 @@ async function consultarSteam(chave, id) {
     return { jogos: resp.games.map(g => ({ appid: g.appid, nome: g.name, min: g.playtime_forever || 0, ultima: g.rtime_last_played || 0 })) };
   } catch { return { erro: 'rede' }; }
 }
-const MOTIVOS = {
-  chave: 'A Steam não aceitou essa chave. Confira se copiou inteira.',
-  rede: 'Não consegui falar com a Steam. Veja sua internet e tente de novo.',
-  privado: 'Não consegui ver seus jogos. No perfil da Steam, deixe "Detalhes do jogo" como Público e tente de novo.'
+// Cada loja tem uma "gaveta" de sessão só dela, guardada no PC. O login é feito na página oficial da loja;
+// a Ludoteca nunca vê a senha, só usa a sessão para ler a lista de jogos.
+const LOJAS = {
+  steam: { nome: 'Steam', login: 'https://steamcommunity.com/login/home/?goto=', dominio: 'steamcommunity.com', cookie: 'steamLoginSecure', biblioteca: 'https://steamcommunity.com/my/games/?tab=all', launcher: 'steam://open/games', lista: true },
+  gog: { nome: 'GOG', login: 'https://www.gog.com/en/account', dominio: 'gog.com', cookie: 'gog-al', biblioteca: 'https://www.gog.com/pt/account', launcher: 'goggalaxy://openGalaxyClient', lista: true },
+  epic: { nome: 'Epic Games', login: 'https://www.epicgames.com/id/login', dominio: 'epicgames.com', cookie: 'EPIC_SSO', biblioteca: 'https://www.epicgames.com/account/transactions', launcher: 'com.epicgames.launcher://store' },
+  xbox: { nome: 'Xbox', login: 'https://www.xbox.com/pt-BR/auth/msa?action=logIn', dominio: 'live.com', cookie: ['MSPAuth', 'MSPProf'], biblioteca: 'https://www.xbox.com/pt-BR/play', launcher: 'xbox://' },
+  amazon: { nome: 'Amazon Games', login: 'https://luna.amazon.com/claims/home', dominio: 'amazon.com', cookie: 'at-main', biblioteca: 'https://luna.amazon.com/claims/home', launcher: 'amazon-games://' },
+  ea: { nome: 'EA App', login: 'https://www.ea.com/login', dominio: 'ea.com', biblioteca: 'https://myaccount.ea.com/', launcher: 'origin2://' },
+  ubisoft: { nome: 'Ubisoft Connect', login: 'https://account.ubisoft.com/pt-BR/login', dominio: 'ubisoft.com', biblioteca: 'https://account.ubisoft.com/', launcher: 'uplay://' }
 };
+const sessoesProntas = new Set();
+function sessaoDe(loja) {
+  const s = session.fromPartition('persist:conta-' + loja);
+  if (!sessoesProntas.has(loja)) {
+    // Alguns sites recusam login em "navegador desconhecido"; usamos a identificação normal do Chrome.
+    s.setUserAgent(s.getUserAgent().replace(/\s(Electron|ludoteca|biblioteca-de-jogos)\/\S+/gi, ''));
+    sessoesProntas.add(loja);
+  }
+  return s;
+}
+async function logado(loja, aoFechar) {
+  const l = LOJAS[loja];
+  const cks = await sessaoDe(loja).cookies.get({ domain: l.dominio }).catch(() => []);
+  if (l.cookie) { const nomes = [].concat(l.cookie); return cks.some(c => nomes.includes(c.name) && c.value); }
+  return aoFechar ? cks.length >= 3 : false;
+}
+function janelaLoja(loja, url, entrar) {
+  return new Promise(res => {
+    const op = { width: 560, height: 780, autoHideMenuBar: true, title: (entrar ? 'Entrar: ' : '') + LOJAS[loja].nome,
+      webPreferences: { partition: 'persist:conta-' + loja, contextIsolation: true, nodeIntegration: false, sandbox: true } };
+    sessaoDe(loja);
+    const w = new BrowserWindow(entrar ? op : { ...op, width: 1200, height: 820 });
+    w.webContents.setWindowOpenHandler(() => ({ action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: op.webPreferences } }));
+    let ok = false;
+    const vigia = entrar ? setInterval(async () => {
+      if (await logado(loja)) { ok = true; clearInterval(vigia); setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 900); }
+    }, 1200) : null;
+    w.on('closed', async () => { if (vigia) clearInterval(vigia); res(ok || (entrar && await logado(loja, true))); });
+    w.loadURL(url).catch(() => {});
+  });
+}
+// Abre uma página escondida com a sessão da loja e lê algo dela.
+function lerPagina(loja, url, js, ms = 25000) {
+  return new Promise(res => {
+    const w = new BrowserWindow({ show: false, webPreferences: { partition: 'persist:conta-' + loja, contextIsolation: true, sandbox: true } });
+    sessaoDe(loja);
+    let feito = false;
+    const fim = v => { if (feito) return; feito = true; clearTimeout(t); if (!w.isDestroyed()) w.destroy(); res(v); };
+    const t = setTimeout(() => fim(null), ms);
+    w.webContents.on('did-finish-load', async () => { try { fim(await w.webContents.executeJavaScript(js)); } catch { fim(null); } });
+    w.webContents.on('did-fail-load', (_e, cod, _d, _u, principal) => { if (principal && cod !== -3) fim(null); });
+    w.loadURL(url).catch(() => {});
+  });
+}
+const lerJson = (loja, url) => lerPagina(loja, url, 'document.body ? document.body.innerText : ""').then(t => { try { return JSON.parse(t); } catch { return null; } });
+
+async function steamPeloLogin() {
+  const ck = (await sessaoDe('steam').cookies.get({ domain: 'steamcommunity.com', name: 'steamLoginSecure' }).catch(() => []))[0];
+  const id = ck ? decodeURIComponent(ck.value).split('||')[0].split('|')[0] : '';
+  if (!/^\d{17}$/.test(id)) return { erro: 'sair' };
+  const txt = await lerPagina('steam', `https://steamcommunity.com/profiles/${id}/games/?tab=all`,
+    `(() => { const t = document.querySelector('[data-profile-gameslist]'); return t ? t.getAttribute('data-profile-gameslist') : null; })()`);
+  let d = null; try { d = JSON.parse(txt); } catch {}
+  if (!d || !Array.isArray(d.rgGames)) return { erro: 'ler', id };
+  return { id, nome: d.strProfileName || '', jogos: d.rgGames.map(g => ({ appid: g.appid, nome: g.name, min: g.playtime_forever || 0, ultima: g.rtime_last_played || 0 })) };
+}
+async function gogPeloLogin() {
+  const base = 'https://embed.gog.com/account/getFilteredProducts?mediaType=1&page=';
+  const p1 = await lerJson('gog', base + 1);
+  if (!p1 || !Array.isArray(p1.products)) return { erro: 'sair' };
+  const produtos = [...p1.products];
+  for (let p = 2; p <= Math.min(p1.totalPages || 1, 40); p++) { const x = await lerJson('gog', base + p); if (x && Array.isArray(x.products)) produtos.push(...x.products); }
+  const u = await lerJson('gog', 'https://embed.gog.com/userData.json');
+  return { nome: (u && u.username) || '', jogos: produtos.map(p => ({ id: String(p.id), nome: p.title, imagem: p.image ? 'https:' + p.image + '_392.jpg' : '', url: p.url ? 'https://www.gog.com' + p.url : '' })) };
+}
+const MOTIVOS = {
+  sair: 'A sessão não está ativa. Toque em Entrar e faça o login de novo.',
+  ler: 'Entrei na conta, mas não consegui ler a lista de jogos. No perfil da Steam, deixe "Detalhes do jogo" visível e tente de novo.',
+  chave: 'A Steam não aceitou a chave.', rede: 'Não consegui falar com a loja. Veja sua internet.', privado: 'O perfil da Steam está com os jogos escondidos.'
+};
+async function sincronizarConta(loja) {
+  const contas = dados.config.contas = dados.config.contas || {};
+  if (loja === 'steam') {
+    let r = await steamPeloLogin();
+    const antiga = contas.steam;
+    if (r.erro && antiga && antiga.chave) { const k = await consultarSteam(antiga.chave, antiga.id); r = k.erro ? r : { id: antiga.id, nome: antiga.nome, jogos: k.jogos }; }
+    if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+    contas.steam = { ...(antiga || {}), id: r.id, nome: r.nome || (antiga && antiga.nome) || '', jogos: r.jogos, quando: Date.now(), conectado: true };
+  } else if (loja === 'gog') {
+    const r = await gogPeloLogin();
+    if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+    contas.gog = { nome: r.nome, jogos: r.jogos, quando: Date.now(), conectado: true };
+  } else {
+    if (!(await logado(loja, true))) return { ok: false, motivo: MOTIVOS.sair };
+    contas[loja] = { ...(contas[loja] || {}), conectado: true, quando: Date.now() };
+  }
+  salvar(); atualizar(); avisar(); buscarCapas();
+  return { ok: true };
+}
 ipcMain.handle('contas:ler', () => {
-  const c = dados.config.contas && dados.config.contas.steam, local = contaSteamLocal();
-  const lojas = {};
-  for (const j of dados.jogos) if (!j.naoInstalado) lojas[j.loja] = (lojas[j.loja] || 0) + 1;
-  return { steam: c ? { conectado: true, id: c.id, nome: c.nome, total: (c.jogos || []).length, quando: c.quando } : { conectado: false }, steamLocal: local, instalados: lojas };
+  const contas = dados.config.contas || {};
+  const r = {};
+  for (const [k, l] of Object.entries(LOJAS)) {
+    const c = contas[k];
+    const nomeLoja = { steam: 'Steam', gog: 'GOG', epic: 'Epic', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' }[k];
+    const doPc = dados.jogos.filter(j => j.loja === nomeLoja);
+    r[k] = { nome: l.nome, conectado: !!(c && (c.conectado || c.chave || (c.jogos && c.jogos.length))), conta: c && c.nome || '', quando: c && c.quando || 0,
+      total: doPc.length, instalados: doPc.filter(j => !j.naoInstalado).length, lista: !!l.lista };
+  }
+  return r;
 });
-ipcMain.handle('contas:steam-conectar', async (_e, { chave, id }) => {
-  chave = String(chave || '').trim(); id = String(id || '').trim();
-  if (!/^[0-9A-Fa-f]{32}$/.test(chave)) return { ok: false, motivo: MOTIVOS.chave };
-  if (!/^\d{17}$/.test(id)) return { ok: false, motivo: 'O número da conta Steam tem 17 dígitos.' };
-  const r = await consultarSteam(chave, id);
-  if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
-  const local = contaSteamLocal();
-  dados.config.contas = { ...(dados.config.contas || {}), steam: { id, chave, nome: local && local.id === id ? local.nome : '', jogos: r.jogos, quando: Date.now() } };
-  salvar(); atualizar(); buscarCapas();
-  return { ok: true, total: r.jogos.length };
+ipcMain.handle('contas:entrar', async (_e, loja) => {
+  if (!LOJAS[loja]) return { ok: false };
+  const ok = await janelaLoja(loja, LOJAS[loja].login, true);
+  if (!ok) return { ok: false, motivo: 'O login não foi concluído. Se você entrou e a janela não fechou sozinha, feche-a e toque em Atualizar.' };
+  return sincronizarConta(loja);
 });
-ipcMain.handle('contas:steam-sincronizar', async () => {
-  const c = dados.config.contas && dados.config.contas.steam;
-  if (!c) return { ok: false, motivo: 'Conecte a conta primeiro.' };
-  const r = await consultarSteam(c.chave, c.id);
-  if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
-  c.jogos = r.jogos; c.quando = Date.now(); salvar(); atualizar(); buscarCapas();
-  return { ok: true, total: r.jogos.length };
-});
-ipcMain.handle('contas:steam-desconectar', () => {
-  if (dados.config.contas) delete dados.config.contas.steam;
-  salvar(); atualizar();
+ipcMain.handle('contas:sincronizar', (_e, loja) => LOJAS[loja] ? sincronizarConta(loja) : { ok: false });
+ipcMain.handle('contas:sair', async (_e, loja) => {
+  if (!LOJAS[loja]) return false;
+  await sessaoDe(loja).clearStorageData().catch(() => {});
+  if (dados.config.contas) delete dados.config.contas[loja];
+  salvar(); atualizar(); avisar();
   return true;
 });
-ipcMain.handle('contas:abrir-chave', () => shell.openExternal('https://steamcommunity.com/dev/apikey'));
+ipcMain.handle('contas:biblioteca', (_e, loja) => { if (LOJAS[loja]) janelaLoja(loja, LOJAS[loja].biblioteca, false); });
+ipcMain.handle('contas:launcher', async (_e, loja) => {
+  if (!LOJAS[loja]) return;
+  try { await shell.openExternal(LOJAS[loja].launcher); }
+  catch { avisarUsuario(`Não achei o aplicativo da ${LOJAS[loja].nome} neste PC. Use "Minha conta" para abrir pelo site.`); }
+});
+// Ao abrir o programa, atualiza sozinho as contas com lista de jogos (no máximo a cada 12 horas).
+let contasRevisadas = false;
+function revisarContas() {
+  if (contasRevisadas) return; contasRevisadas = true;
+  setTimeout(async () => {
+    for (const loja of ['steam', 'gog']) {
+      const c = dados.config.contas && dados.config.contas[loja];
+      if (c && Date.now() - (c.quando || 0) > 12 * 3600e3) await sincronizarConta(loja).catch(() => {});
+    }
+  }, 8000);
+}
 
 ipcMain.handle('jogo:pasta', async (_e, id) => {
   const j = achar(id);

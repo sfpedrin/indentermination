@@ -856,59 +856,45 @@ $('#ex-corpo').addEventListener('click', e => {
 });
 
 // ---------- Contas conectadas ----------
-const LOJAS_CONTAS = [
-  { nome: 'Epic Games', loja: 'Epic', cor: '#2b2b2f', sigla: 'E', nota: 'Conectada pelo próprio launcher da Epic neste PC: aparecem os instalados e os que você tem na conta. Abra o launcher da Epic de vez em quando para a lista ficar em dia.' },
-  { nome: 'GOG', loja: 'GOG', cor: '#7c3aed', sigla: 'G', nota: 'Os jogos instalados aparecem sozinhos. A GOG não tem login oficial para programas de terceiros.' },
-  { nome: 'EA App', loja: 'EA', cor: '#e5484d', sigla: 'EA', nota: 'Os jogos instalados aparecem sozinhos.' },
-  { nome: 'Ubisoft Connect', loja: 'Ubisoft', cor: '#2f6fe4', sigla: 'U', nota: 'Os jogos instalados aparecem sozinhos.' },
-  { nome: 'Xbox / Microsoft Store', loja: 'Xbox', cor: '#2e8b57', sigla: 'X', nota: 'Ainda não consigo ler. A Xbox exige registrar um aplicativo na Microsoft para liberar a conta; fica para uma próxima versão.' },
-  { nome: 'Amazon Games', loja: 'Amazon', cor: '#f08a00', sigla: 'A', nota: 'Ainda não consigo ler. Fica para uma próxima versão.' }
-];
-function msgContas(txt, erro) { const m = $('#ct-msg'); if (m) { m.textContent = txt; m.className = 'ct-msg' + (erro ? ' erro' : ''); } }
+const VISUAL_CONTAS = {
+  steam: { cor: '#1b6fa8', s: 'S', nota: 'Traz todos os jogos da conta, até os não instalados, com o tempo jogado.' },
+  gog: { cor: '#7c3aed', s: 'G', nota: 'Traz todos os jogos da conta GOG, até os não instalados.' },
+  epic: { cor: '#2b2b2f', s: 'E', nota: 'A lista de jogos já vem do launcher da Epic neste PC. Entrar deixa a conta salva para abrir as suas compras e a loja.' },
+  xbox: { cor: '#2e8b57', s: 'X', nota: 'Entrar deixa a conta salva para abrir o Xbox na web e o aplicativo do Xbox. A lista de jogos do Xbox ainda não é lida.' },
+  amazon: { cor: '#f08a00', s: 'A', nota: 'Entrar deixa a conta salva para abrir o Prime Gaming. A lista de jogos ainda não é lida.' },
+  ea: { cor: '#e5484d', s: 'EA', nota: 'Entrar deixa a conta salva para abrir a sua conta EA. Os jogos instalados já aparecem sozinhos.' },
+  ubisoft: { cor: '#2f6fe4', s: 'U', nota: 'Entrar deixa a conta salva para abrir a sua conta Ubisoft. Os jogos instalados já aparecem sozinhos.' }
+};
 async function abrirContas() {
   const info = await window.api.lerContas();
   const lista = $('#ct-lista'); lista.replaceChildren();
-  const ico = (cor, s) => { const i = el('div', 'ct-ico', s); i.style.background = cor; return i; };
-
-  const st = el('div', 'ct-card');
-  const topo = el('div', 'ct-topo'), nm = el('div', 'ct-nome');
-  nm.append(el('b', '', 'Steam'));
-  const sub = info.steam.conectado
-    ? `Conectada${info.steam.nome ? ' como ' + info.steam.nome : ''}: ${info.steam.total} jogos na conta. Atualizada ${quando(info.steam.quando)}.`
-    : 'Não conectada. Traz todos os jogos da sua conta, até os não instalados.';
-  nm.append(el('span', 'sem', sub));
-  topo.append(ico('#1b6fa8', 'S'), nm);
-  const corpo = el('div', 'ct-corpo');
-  if (info.steam.conectado) {
-    const b1 = el('button', 'btn-fantasma', 'Atualizar agora'), b2 = el('button', 'btn-fantasma', 'Desconectar');
-    b1.onclick = async () => { b1.disabled = true; msgContas('Atualizando…'); const r = await window.api.sincronizarSteam(); dados = await window.api.carregar(); desenharTudo(); if (r.ok) abrirContas(); else { b1.disabled = false; msgContas(r.motivo, true); } };
-    b2.onclick = async () => { if (!confirm('Desconectar a Steam? Os jogos só da conta saem da lista; os instalados continuam.')) return; await window.api.desconectarSteam(); dados = await window.api.carregar(); desenharTudo(); abrirContas(); };
-    const l = el('div', 'linha-a'); l.append(b1, b2); corpo.append(l);
-  } else {
-    const ol = document.createElement('ol');
-    for (const t of ['Toque em "Abrir página da chave" e entre na Steam.', 'No campo de domínio, escreva qualquer coisa (por exemplo: ludoteca) e aceite. Copie a chave que aparecer.', 'No perfil da Steam, deixe "Detalhes do jogo" como Público.', 'Cole a chave abaixo e toque em Conectar.']) ol.append(el('li', '', t));
-    const inpId = el('input'); inpId.placeholder = 'Número da conta Steam (17 dígitos)'; inpId.value = (info.steamLocal && info.steamLocal.id) || ''; inpId.id = 'ct-id';
-    const inpK = el('input'); inpK.type = 'password'; inpK.placeholder = 'Cole a chave da Steam aqui'; inpK.autocomplete = 'off'; inpK.id = 'ct-chave';
-    const b1 = el('button', 'btn-fantasma', 'Abrir página da chave'), b2 = el('button', 'btn-jogar', 'Conectar');
-    b1.onclick = () => window.api.abrirPaginaChave();
-    b2.onclick = async () => {
-      b2.disabled = true; msgContas('Conectando e buscando seus jogos…');
-      const r = await window.api.conectarSteam({ chave: inpK.value, id: inpId.value });
-      if (!r.ok) { b2.disabled = false; msgContas(r.motivo, true); return; }
+  for (const [k, c] of Object.entries(info)) {
+    const v = VISUAL_CONTAS[k];
+    const card = el('div', 'ct-card'), topo = el('div', 'ct-topo'), nm = el('div', 'ct-nome');
+    const ico = el('div', 'ct-ico', v.s); ico.style.background = v.cor;
+    nm.append(el('b', '', c.nome));
+    let sub = c.total ? `${c.total} ${c.total === 1 ? 'jogo' : 'jogos'} na Ludoteca, ${c.instalados} instalados.` : 'Nenhum jogo desta loja ainda.';
+    if (c.conectado && c.conta) sub = `Conta: ${c.conta}. ` + sub;
+    if (c.conectado && c.quando) sub += ` Atualizada ${quando(c.quando)}.`;
+    nm.append(el('span', 'sem', sub));
+    const est = el('span', 'ct-estado' + (c.conectado ? ' on' : ''), c.conectado ? 'Conectada' : 'Não conectada');
+    topo.append(ico, nm, est);
+    const acoes = el('div', 'ct-acoes');
+    const bt = (txt, cls, fn) => { const b = el('button', cls, txt); b.onclick = () => fn(b); acoes.append(b); return b; };
+    const msg = el('p', 'ct-msg');
+    const ocupado = (b, txt) => { acoes.querySelectorAll('button').forEach(x => x.disabled = true); b.textContent = txt; };
+    const depois = async r => {
+      if (r && r.ok === false && r.motivo) { msg.textContent = r.motivo; msg.className = 'ct-msg erro'; acoes.querySelectorAll('button').forEach(x => x.disabled = false); return; }
       dados = await window.api.carregar(); desenharTudo(); abrirContas();
     };
-    const l = el('div', 'linha-a'); l.style.marginTop = '10px'; l.append(b1, b2);
-    corpo.append(ol, inpId, inpK, l);
-    if (info.steamLocal) corpo.append(el('p', 'sem', `Achei a conta "${info.steamLocal.nome}" entrada neste PC e já preenchi o número.`));
-  }
-  corpo.append(el('p', 'sem', 'A chave fica só neste computador e não vai para backups.'), Object.assign(el('div'), { id: 'ct-msg', className: 'ct-msg' }));
-  st.append(topo, corpo); lista.append(st);
-
-  for (const l of LOJAS_CONTAS) {
-    const n = info.instalados[l.loja] || 0, tot = dados.jogos.filter(j => j.loja === l.loja).length;
-    const c = el('div', 'ct-card'), t = el('div', 'ct-topo'), x = el('div', 'ct-nome');
-    x.append(el('b', '', l.nome), el('span', 'sem', tot > n ? `${tot} jogos na biblioteca, ${n} instalados.` : n ? `${n} ${n === 1 ? 'jogo instalado aparece' : 'jogos instalados aparecem'} na Ludoteca.` : 'Nenhum jogo encontrado.'));
-    t.append(ico(l.cor, l.sigla), x);
-    c.append(t, el('p', 'sem ct-corpo', l.nota)); lista.append(c);
+    if (!c.conectado) bt('Entrar', 'btn-jogar', async b => { ocupado(b, 'Aguardando o login…'); msg.textContent = 'Faça o login na janela que abriu.'; msg.className = 'ct-msg'; depois(await window.api.entrarConta(k)); });
+    else {
+      if (c.lista) bt('Atualizar jogos', 'btn-fantasma', async b => { ocupado(b, 'Atualizando…'); depois(await window.api.sincronizarConta(k)); });
+      bt('Sair', 'btn-fantasma', async () => { if (!confirm(`Sair da conta ${c.nome}? Os jogos só da conta saem da lista; os instalados continuam.`)) return; await window.api.sairConta(k); depois(); });
+    }
+    bt('Minha conta', 'btn-fantasma', () => window.api.abrirContaWeb(k));
+    bt('Abrir aplicativo', 'btn-fantasma', () => window.api.abrirLauncher(k));
+    card.append(topo, el('p', 'sem ct-corpo', v.nota), acoes, msg);
+    lista.append(card);
   }
 }
