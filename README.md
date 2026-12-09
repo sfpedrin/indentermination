@@ -8,7 +8,10 @@ Versão atual: veja o arquivo [VERSION](VERSION).
 - Procura os jogos instalados sozinha (Steam, Epic, EA, Ubisoft) e aceita programas, atalhos e arquivos `.bat` adicionados na mão.
 - Capas, imagem de fundo e descrição vindas da Steam; outras lojas usam o SteamGridDB (chave gratuita, colada em Configurações).
 - Abre o jogo pela loja ou pelo programa, abre a pasta e conta o tempo jogado (junto com o que a Steam já registrou).
-- Visual personalizável: 5 temas, cor de destaque, vitrine, lista ou prateleiras, letras, cantos e imagem de fundo.
+- Visual "Vidro Aurora": painéis de vidro, luzes animadas no fundo, ícones desenhados e a arte do jogo cobrindo a janela na tela de cada jogo.
+- Contas das lojas: Steam, GOG e Xbox trazem a biblioteca inteira, até os não instalados; Epic vem do launcher.
+- Explorar com busca nas lojas e uma tela para cada jogo (preço, imagens, tamanho do download e requisitos).
+- Visual personalizável: 6 temas, cor de destaque, vitrine, lista ou prateleiras, letras, cantos e imagem de fundo.
 - Navegação com controle (Xbox ou compatível) e atalhos para abrir a Ludoteca pelo controle e pelo teclado.
 - Backup em arquivo, cópia automática diária e início junto com o Windows.
 
