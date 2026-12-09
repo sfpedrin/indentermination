@@ -575,3 +575,5 @@ body.com-arte #tj-hero,body.com-arte #tl-hero{background-color:transparent!impor
 body.com-arte #tj-nome,body.com-arte #tl-nome{text-shadow:0 2px 24px rgba(0,0,0,.7),0 1px 3px rgba(0,0,0,.6)}
 body.com-arte #tj-meta,body.com-arte #tl-meta{text-shadow:0 1px 8px rgba(0,0,0,.8)}
 body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55) 0%,rgba(4,5,9,.1) 45%,transparent 70%),linear-gradient(180deg,rgba(4,5,9,.05) 0%,rgba(4,5,9,.2) 35%,rgba(4,5,9,.72) 68%,rgba(4,5,9,.86))}
+/* Capas lisas: sem selo da loja e sem tempo jogado (isso fica na tela do jogo) */
+.poster .chip,.jogo .tempo{display:none!important}
