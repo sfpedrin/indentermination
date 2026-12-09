@@ -82,10 +82,36 @@ function escanearPastas(raizes, loja) {
   return jogos;
 }
 
+// GOG: lê o registro do Windows (só os jogos instalados).
+function escanearGog() {
+  const jogos = [];
+  let saida = '';
+  try { saida = require('child_process').execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games', '/s'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return jogos; }
+  for (const bloco of saida.split(/\r?\n(?=HKEY_)/)) {
+    const v = n => { const m = bloco.match(new RegExp('^\\s+' + n + '\\s+REG_\\w+\\s+(.*)$', 'mi')); return m ? m[1].trim() : ''; };
+    const nome = v('gameName'), pasta = v('path'), exe = v('exe'), id = v('gameID');
+    if (!nome || !id || IGNORAR.test(nome)) continue;
+    const alvo = exe && fs.existsSync(exe) ? exe : '';
+    jogos.push({ id: 'gog-' + id, nome, loja: 'GOG', pasta, lancar: alvo ? { tipo: 'exe', alvo, args: v('launchParam'), dir: v('workingDir') || pasta } : { tipo: 'pasta', alvo: pasta } });
+  }
+  return jogos;
+}
+
+// Conta da Steam que está entrada neste PC (para o Pedro não precisar digitar o número).
+function contaSteamLocal() {
+  try {
+    const t = fs.readFileSync('C:\\Program Files (x86)\\Steam\\config\\loginusers.vdf', 'utf8');
+    const blocos = [...t.matchAll(/"(\d{17})"\s*\{([^}]*)\}/g)].map(m => ({ id: m[1], nome: lerAcf(m[2], 'PersonaName'), recente: parseInt(lerAcf(m[2], 'timestamp'), 10) || 0 }));
+    blocos.sort((a, b) => b.recente - a.recente);
+    return blocos[0] || null;
+  } catch { return null; }
+}
+
 function escanearTudo() {
   return [
     ...escanearSteam(),
     ...escanearEpic(),
+    ...escanearGog(),
     ...escanearPastas(['C:\\Program Files\\EA Games', 'C:\\Program Files (x86)\\EA Games', 'C:\\Program Files\\Electronic Arts'], 'EA'),
     ...escanearPastas(['C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games'], 'Ubisoft'),
   ];
@@ -120,4 +146,4 @@ function tempoSteam() {
   return mapa;
 }
 
-module.exports = { escanearTudo, tempoSteam };
+module.exports = { escanearTudo, tempoSteam, contaSteamLocal, IGNORAR };

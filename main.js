@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { escanearTudo, tempoSteam } = require('./scanner');
+const { escanearTudo, tempoSteam, contaSteamLocal, IGNORAR } = require('./scanner');
 
 let win;
 let dados = { jogos: [], colecoes: [], config: {} };
@@ -28,12 +28,22 @@ function atualizar() {
   const antigos = new Map(dados.jogos.map(j => [j.id, j]));
   const achados = escanearTudo();
   const ids = new Set(achados.map(j => j.id));
-  const lista = achados.map(j => ({ ...(antigos.get(j.id) || {}), ...j }));
+  const lista = achados.map(j => ({ ...(antigos.get(j.id) || {}), ...j, naoInstalado: false }));
   for (const j of dados.jogos) if (j.manual && !ids.has(j.id)) lista.push(j);
+  // Jogos da conta da Steam que ainda não estão instalados neste PC.
+  const conta = dados.config.contas && dados.config.contas.steam;
+  if (conta && Array.isArray(conta.jogos)) {
+    for (const g of conta.jogos) {
+      const id = 'steam-' + g.appid;
+      if (ids.has(id) || !g.nome || IGNORAR.test(g.nome)) continue;
+      lista.push({ ...(antigos.get(id) || {}), id, nome: g.nome, loja: 'Steam', pasta: '', steamAppId: String(g.appid), naoInstalado: true,
+        lancar: { tipo: 'url', alvo: 'steam://install/' + g.appid }, segundosSteam: g.min * 60, ultimaSteam: (g.ultima || 0) * 1000 });
+    }
+  }
   const steam = tempoSteam();
   for (const j of lista) {
     const r = j.steamAppId && steam.get(j.steamAppId);
-    if (r) { j.segundosSteam = r.min * 60; j.ultimaSteam = r.ultima * 1000; }
+    if (r) { j.segundosSteam = Math.max(j.segundosSteam || 0, r.min * 60); j.ultimaSteam = Math.max(j.ultimaSteam || 0, r.ultima * 1000); }
   }
   dados.jogos = lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   salvar();
@@ -223,7 +233,7 @@ ipcMain.handle('backup:exportar', async () => {
   const r = await dialog.showSaveDialog(win, { title: 'Salvar backup da biblioteca', defaultPath: `backup-biblioteca-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'Backup', extensions: ['json'] }] });
   if (r.canceled || !r.filePath) return false;
   const copia = JSON.parse(JSON.stringify(dados));
-  if (copia.config) delete copia.config.sgdbKey; // a chave não vai para o arquivo de backup
+  if (copia.config) { delete copia.config.sgdbKey; delete copia.config.contas; } // chaves e contas não vão para o arquivo de backup
   fs.writeFileSync(r.filePath, JSON.stringify(copia, null, 2));
   return true;
 });
@@ -233,7 +243,7 @@ ipcMain.handle('backup:importar', async () => {
   try {
     const b = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
     if (!Array.isArray(b.jogos)) return { dados, ok: false };
-    const chave = dados.config.sgdbKey;
+    const chave = dados.config.sgdbKey, contasLocais = dados.config.contas;
     const salvos = new Map(b.jogos.map(j => [j.id, j]));
     for (const j of dados.jogos) {
       const o = salvos.get(j.id);
@@ -243,7 +253,7 @@ ipcMain.handle('backup:importar', async () => {
     }
     for (const o of b.jogos) if (o.manual && !achar(o.id)) dados.jogos.push(o);
     dados.colecoes = Array.isArray(b.colecoes) ? b.colecoes : dados.colecoes;
-    dados.config = { ...(b.config || {}), sgdbKey: chave };
+    dados.config = { ...(b.config || {}), sgdbKey: chave, contas: contasLocais };
     salvar();
     return { dados: atualizar(), ok: true };
   } catch { return { dados, ok: false }; }
@@ -566,6 +576,54 @@ ipcMain.handle('atualizacao:instalar', async () => {
     return { ok: true };
   } catch (e) { return { ok: false, motivo: 'Falhou: ' + e.message }; }
 });
+
+// ---- Contas conectadas ----
+async function consultarSteam(chave, id) {
+  try {
+    const r = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(chave)}&steamid=${encodeURIComponent(id)}&include_appinfo=1&include_played_free_games=1&format=json`, { headers: UA });
+    if (r.status === 401 || r.status === 403) return { erro: 'chave' };
+    if (!r.ok) return { erro: 'rede' };
+    const resp = (await r.json()).response || {};
+    if (!Array.isArray(resp.games)) return { erro: 'privado' };
+    return { jogos: resp.games.map(g => ({ appid: g.appid, nome: g.name, min: g.playtime_forever || 0, ultima: g.rtime_last_played || 0 })) };
+  } catch { return { erro: 'rede' }; }
+}
+const MOTIVOS = {
+  chave: 'A Steam não aceitou essa chave. Confira se copiou inteira.',
+  rede: 'Não consegui falar com a Steam. Veja sua internet e tente de novo.',
+  privado: 'Não consegui ver seus jogos. No perfil da Steam, deixe "Detalhes do jogo" como Público e tente de novo.'
+};
+ipcMain.handle('contas:ler', () => {
+  const c = dados.config.contas && dados.config.contas.steam, local = contaSteamLocal();
+  const lojas = {};
+  for (const j of dados.jogos) if (!j.naoInstalado) lojas[j.loja] = (lojas[j.loja] || 0) + 1;
+  return { steam: c ? { conectado: true, id: c.id, nome: c.nome, total: (c.jogos || []).length, quando: c.quando } : { conectado: false }, steamLocal: local, instalados: lojas };
+});
+ipcMain.handle('contas:steam-conectar', async (_e, { chave, id }) => {
+  chave = String(chave || '').trim(); id = String(id || '').trim();
+  if (!/^[0-9A-Fa-f]{32}$/.test(chave)) return { ok: false, motivo: MOTIVOS.chave };
+  if (!/^\d{17}$/.test(id)) return { ok: false, motivo: 'O número da conta Steam tem 17 dígitos.' };
+  const r = await consultarSteam(chave, id);
+  if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+  const local = contaSteamLocal();
+  dados.config.contas = { ...(dados.config.contas || {}), steam: { id, chave, nome: local && local.id === id ? local.nome : '', jogos: r.jogos, quando: Date.now() } };
+  salvar(); atualizar(); buscarCapas();
+  return { ok: true, total: r.jogos.length };
+});
+ipcMain.handle('contas:steam-sincronizar', async () => {
+  const c = dados.config.contas && dados.config.contas.steam;
+  if (!c) return { ok: false, motivo: 'Conecte a conta primeiro.' };
+  const r = await consultarSteam(c.chave, c.id);
+  if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+  c.jogos = r.jogos; c.quando = Date.now(); salvar(); atualizar(); buscarCapas();
+  return { ok: true, total: r.jogos.length };
+});
+ipcMain.handle('contas:steam-desconectar', () => {
+  if (dados.config.contas) delete dados.config.contas.steam;
+  salvar(); atualizar();
+  return true;
+});
+ipcMain.handle('contas:abrir-chave', () => shell.openExternal('https://steamcommunity.com/dev/apikey'));
 
 ipcMain.handle('jogo:pasta', async (_e, id) => {
   const j = achar(id);

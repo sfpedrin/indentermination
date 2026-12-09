@@ -62,6 +62,8 @@ function lista() {
   let r = dados.jogos.filter(j => {
     if (filtro === 'oculto') return j.oculto;
     if (j.oculto) return false;
+    if (filtro === 'todos') return !j.naoInstalado;
+    if (filtro === 'nao-instalados') return j.naoInstalado;
     if (filtro === 'fav') return j.favorito;
     if (filtro === 'recentes') return ultimaDe(j);
     if (filtro.startsWith('loja:')) return j.loja === filtro.slice(5);
@@ -95,9 +97,12 @@ function desenharMenu() {
   const m = $('#menu');
   m.replaceChildren();
   m.append(itemMenu('explorar', 'Explorar', '✦'));
-  m.append(itemMenu('todos', 'Todos os jogos', visiveis.length));
+  m.append(itemMenu('todos', 'Todos os jogos', visiveis.filter(j => !j.naoInstalado).length));
   m.append(itemMenu('fav', 'Favoritos', visiveis.filter(j => j.favorito).length));
   m.append(itemMenu('recentes', 'Jogados há pouco', visiveis.filter(ultimaDe).length));
+
+  const naoInst = visiveis.filter(j => j.naoInstalado).length;
+  if (naoInst) m.append(itemMenu('nao-instalados', 'Na conta, sem instalar', naoInst));
 
   m.append(el('div', 'sec', 'Lojas'));
   const por = {};
@@ -138,13 +143,13 @@ function desenharDestaque() {
 
 // ---------- Vitrine ----------
 function criarCard(j) {
-  const c = el('div', 'jogo');
+  const c = el('div', 'jogo' + (j.naoInstalado ? ' nao-inst' : ''));
   c.tabIndex = 0;
   c.dataset.id = j.id;
   c.style.setProperty('--h', matiz(j.nome));
   const p = el('div', 'poster' + (j.capa ? ' com-capa' : ''));
   if (j.capa) p.style.backgroundImage = `url("${url(j.capa)}")`;
-  p.append(el('span', 'chip', j.loja), el('b', '', sigla(j.nome)));
+  p.append(el('span', 'chip', j.naoInstalado ? j.loja + ' · não instalado' : j.loja), el('b', '', sigla(j.nome)));
   if (j.favorito) p.append(el('span', 'estrela', '★'));
   c.append(p, el('div', 'nome', j.nome), el('div', 'loja-lista', j.loja));
   if (tempoDe(j)) c.append(el('div', 'tempo', duracao(tempoDe(j))));
@@ -220,7 +225,7 @@ function desenharJogo() {
   $('#tj-nome').textContent = j.nome;
   const meta = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
   $('#tj-meta').textContent = meta; $('#tj-meta').hidden = !meta;
-  $('#tj-jogar').textContent = j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
+  $('#tj-jogar').textContent = j.naoInstalado ? 'Instalar na Steam' : j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
   $('#tj-pasta').hidden = !j.pasta;
   $('#tj-loja-btn').hidden = !temLoja(j);
   $('#tj-fav').textContent = j.favorito ? '★ Favorito' : 'Favoritar';
@@ -249,7 +254,7 @@ function desenharJogo() {
   const dl = $('#tj-detalhes'); dl.replaceChildren();
   const linha = (r, v) => { if (v) dl.append(el('dt', '', r), el('dd', '', v)); };
   linha('Loja', j.loja);
-  linha('Origem', j.manual ? 'Adicionado por você' : 'Achado sozinho no PC');
+  linha('Origem', j.manual ? 'Adicionado por você' : j.naoInstalado ? 'Da sua conta Steam (não instalado)' : 'Achado sozinho no PC');
   linha('Abre', j.lancar ? (j.lancar.tipo === 'url' ? 'Pela loja' : j.lancar.tipo === 'exe' ? 'Pelo programa' : 'Só abre a pasta') : '');
   linha('Pasta', j.pasta);
   if (j.manual && j.lancar && j.lancar.alvo) linha('Programa', j.lancar.alvo);
@@ -673,6 +678,7 @@ async function salvarControleUI() {
 }
 // ---------- Abas das configurações ----------
 function abaCfg(nome) {
+  if (nome === 'contas') abrirContas();
   if (nome === 'atualizacoes') abrirAtualizacoes();
   document.querySelectorAll('#cfg .aba').forEach(b => { const on = b.dataset.aba === nome; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   document.querySelectorAll('#cfg [data-painel]').forEach(p => { p.hidden = p.dataset.painel !== nome; });
@@ -803,3 +809,62 @@ $('#ex-corpo').addEventListener('click', e => {
   const c = e.target.closest('.ex-card'); if (!c) return;
   window.api.abrirLojaExplorar({ steam: c.dataset.steam, epic: c.dataset.epic });
 });
+
+
+// ---------- Contas conectadas ----------
+const LOJAS_CONTAS = [
+  { nome: 'Epic Games', loja: 'Epic', cor: '#2b2b2f', sigla: 'E', nota: 'A Epic não oferece acesso oficial à lista de jogos da conta. Os instalados aparecem sozinhos, e os grátis da semana ficam em Explorar.' },
+  { nome: 'GOG', loja: 'GOG', cor: '#7c3aed', sigla: 'G', nota: 'Os jogos instalados aparecem sozinhos. A GOG não tem login oficial para programas de terceiros.' },
+  { nome: 'EA App', loja: 'EA', cor: '#e5484d', sigla: 'EA', nota: 'Os jogos instalados aparecem sozinhos.' },
+  { nome: 'Ubisoft Connect', loja: 'Ubisoft', cor: '#2f6fe4', sigla: 'U', nota: 'Os jogos instalados aparecem sozinhos.' },
+  { nome: 'Xbox / Microsoft Store', loja: 'Xbox', cor: '#2e8b57', sigla: 'X', nota: 'Ainda não consigo ler. A Xbox exige registrar um aplicativo na Microsoft para liberar a conta; fica para uma próxima versão.' },
+  { nome: 'Amazon Games', loja: 'Amazon', cor: '#f08a00', sigla: 'A', nota: 'Ainda não consigo ler. Fica para uma próxima versão.' }
+];
+function msgContas(txt, erro) { const m = $('#ct-msg'); if (m) { m.textContent = txt; m.className = 'ct-msg' + (erro ? ' erro' : ''); } }
+async function abrirContas() {
+  const info = await window.api.lerContas();
+  const lista = $('#ct-lista'); lista.replaceChildren();
+  const ico = (cor, s) => { const i = el('div', 'ct-ico', s); i.style.background = cor; return i; };
+
+  const st = el('div', 'ct-card');
+  const topo = el('div', 'ct-topo'), nm = el('div', 'ct-nome');
+  nm.append(el('b', '', 'Steam'));
+  const sub = info.steam.conectado
+    ? `Conectada${info.steam.nome ? ' como ' + info.steam.nome : ''}: ${info.steam.total} jogos na conta. Atualizada ${quando(info.steam.quando)}.`
+    : 'Não conectada. Traz todos os jogos da sua conta, até os não instalados.';
+  nm.append(el('span', 'sem', sub));
+  topo.append(ico('#1b6fa8', 'S'), nm);
+  const corpo = el('div', 'ct-corpo');
+  if (info.steam.conectado) {
+    const b1 = el('button', 'btn-fantasma', 'Atualizar agora'), b2 = el('button', 'btn-fantasma', 'Desconectar');
+    b1.onclick = async () => { b1.disabled = true; msgContas('Atualizando…'); const r = await window.api.sincronizarSteam(); dados = await window.api.carregar(); desenharTudo(); if (r.ok) abrirContas(); else { b1.disabled = false; msgContas(r.motivo, true); } };
+    b2.onclick = async () => { if (!confirm('Desconectar a Steam? Os jogos só da conta saem da lista; os instalados continuam.')) return; await window.api.desconectarSteam(); dados = await window.api.carregar(); desenharTudo(); abrirContas(); };
+    const l = el('div', 'linha-a'); l.append(b1, b2); corpo.append(l);
+  } else {
+    const ol = document.createElement('ol');
+    for (const t of ['Toque em "Abrir página da chave" e entre na Steam.', 'No campo de domínio, escreva qualquer coisa (por exemplo: ludoteca) e aceite. Copie a chave que aparecer.', 'No perfil da Steam, deixe "Detalhes do jogo" como Público.', 'Cole a chave abaixo e toque em Conectar.']) ol.append(el('li', '', t));
+    const inpId = el('input'); inpId.placeholder = 'Número da conta Steam (17 dígitos)'; inpId.value = (info.steamLocal && info.steamLocal.id) || ''; inpId.id = 'ct-id';
+    const inpK = el('input'); inpK.type = 'password'; inpK.placeholder = 'Cole a chave da Steam aqui'; inpK.autocomplete = 'off'; inpK.id = 'ct-chave';
+    const b1 = el('button', 'btn-fantasma', 'Abrir página da chave'), b2 = el('button', 'btn-jogar', 'Conectar');
+    b1.onclick = () => window.api.abrirPaginaChave();
+    b2.onclick = async () => {
+      b2.disabled = true; msgContas('Conectando e buscando seus jogos…');
+      const r = await window.api.conectarSteam({ chave: inpK.value, id: inpId.value });
+      if (!r.ok) { b2.disabled = false; msgContas(r.motivo, true); return; }
+      dados = await window.api.carregar(); desenharTudo(); abrirContas();
+    };
+    const l = el('div', 'linha-a'); l.style.marginTop = '10px'; l.append(b1, b2);
+    corpo.append(ol, inpId, inpK, l);
+    if (info.steamLocal) corpo.append(el('p', 'sem', `Achei a conta "${info.steamLocal.nome}" entrada neste PC e já preenchi o número.`));
+  }
+  corpo.append(el('p', 'sem', 'A chave fica só neste computador e não vai para backups.'), Object.assign(el('div'), { id: 'ct-msg', className: 'ct-msg' }));
+  st.append(topo, corpo); lista.append(st);
+
+  for (const l of LOJAS_CONTAS) {
+    const n = info.instalados[l.loja] || 0;
+    const c = el('div', 'ct-card'), t = el('div', 'ct-topo'), x = el('div', 'ct-nome');
+    x.append(el('b', '', l.nome), el('span', 'sem', n ? `${n} ${n === 1 ? 'jogo instalado aparece' : 'jogos instalados aparecem'} na Ludoteca.` : 'Nenhum jogo instalado encontrado.'));
+    t.append(ico(l.cor, l.sigla), x);
+    c.append(t, el('p', 'sem ct-corpo', l.nota)); lista.append(c);
+  }
+}

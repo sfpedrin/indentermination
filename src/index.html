@@ -121,6 +121,7 @@
   <div class="cfg-corpo">
     <div class="cfg-abas" role="tablist" aria-label="Seções das configurações">
       <button role="tab" class="aba on" data-aba="geral" aria-selected="true">Geral</button>
+      <button role="tab" class="aba" data-aba="contas" aria-selected="false">Contas</button>
       <button role="tab" class="aba" data-aba="atalhos" aria-selected="false">Atalhos</button>
       <button role="tab" class="aba" data-aba="dados" aria-selected="false">Capas e dados</button>
       <button role="tab" class="aba" data-aba="atualizacoes" aria-selected="false">Atualizações</button>
@@ -133,6 +134,11 @@
         <label>Visual</label>
         <p class="sem">Temas, cores, letras, tamanho das capas e imagem de fundo.</p>
         <div class="linha-a"><button id="cfg-aparencia" class="btn-fantasma">Abrir a Aparência</button></div>
+      </section>
+      <section role="tabpanel" data-painel="contas" hidden>
+        <h3>Contas conectadas</h3>
+        <p class="sem">Reúna as suas lojas num lugar só. Jogos instalados de Steam, Epic, GOG, EA e Ubisoft já aparecem sozinhos; conectar uma conta traz também os que você tem mas ainda não instalou.</p>
+        <div id="ct-lista" class="ct-lista"></div>
       </section>
       <section role="tabpanel" data-painel="atalhos" hidden>
         <h3>Atalhos</h3>
