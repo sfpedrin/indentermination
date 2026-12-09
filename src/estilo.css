@@ -552,3 +552,26 @@ body.tema-claro #arte-fundo i.on{opacity:.55}
 @media (prefers-reduced-motion:reduce){
   #arte-fundo i,.girando .ico,.esqueleto,#tela-loja,#tl-poster,.tl-galeria button,#visor{animation:none;transition:none}
 }
+
+/* Com um jogo aberto, a arte do fundo aparece de verdade: vidro mais fino e transparente */
+#arte-fundo i{filter:blur(3px) saturate(1.15) brightness(.72);inset:-12px}
+#arte-fundo::after{background:linear-gradient(180deg,rgba(4,5,9,.15),rgba(4,5,9,.45))}
+body.com-arte #lateral,body.com-arte main{background:color-mix(in srgb,var(--painel) 22%,transparent);backdrop-filter:blur(6px) saturate(130%);transition:background .6s,backdrop-filter .6s}
+body.com-arte #tj-hero,body.com-arte #tl-hero{background-color:transparent}
+body.com-arte .tj-corpo{background:linear-gradient(180deg,transparent,rgba(6,7,12,.35) 40%)}
+body.com-arte .stat,body.com-arte #tj-nota,body.com-arte #tj-nova-etiqueta{background-color:rgba(10,12,20,.45)}
+/* Uma imagem só: a arte da janela vira o próprio topo da tela do jogo */
+#arte-fundo i{filter:saturate(1.1) brightness(.85);inset:0;background-position:center 20%}
+#arte-fundo::after{background:linear-gradient(180deg,rgba(4,5,9,.05) 0%,rgba(4,5,9,.25) 35%,rgba(4,5,9,.72) 70%,rgba(4,5,9,.85))}
+body.com-arte #lateral{background:color-mix(in srgb,var(--painel) 35%,transparent);backdrop-filter:blur(14px) saturate(130%)}
+body.com-arte main{background:transparent;backdrop-filter:none;box-shadow:none}
+body.com-arte #tj-hero,body.com-arte #tl-hero{background-image:none!important;box-shadow:none}
+body.com-arte #tj-hero::before,body.com-arte #tl-hero::before{background:linear-gradient(90deg,rgba(4,5,9,.75) 0%,rgba(4,5,9,.3) 45%,transparent 70%)}
+body.com-arte #tj-hero::after{display:none}
+body.com-arte .tj-corpo{background:none}
+body.com-arte .stat,body.com-arte #tj-nota,body.com-arte #tj-nova-etiqueta,body.com-arte .tl-cartoes .stat{background-color:rgba(10,12,20,.5);backdrop-filter:blur(12px)}
+body.com-arte #tj-hero::before,body.com-arte #tl-hero::before{display:none}
+body.com-arte #tj-hero,body.com-arte #tl-hero{background-color:transparent!important;overflow:visible}
+body.com-arte #tj-nome,body.com-arte #tl-nome{text-shadow:0 2px 24px rgba(0,0,0,.7),0 1px 3px rgba(0,0,0,.6)}
+body.com-arte #tj-meta,body.com-arte #tl-meta{text-shadow:0 1px 8px rgba(0,0,0,.8)}
+body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55) 0%,rgba(4,5,9,.1) 45%,transparent 70%),linear-gradient(180deg,rgba(4,5,9,.05) 0%,rgba(4,5,9,.2) 35%,rgba(4,5,9,.72) 68%,rgba(4,5,9,.86))}

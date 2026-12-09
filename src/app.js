@@ -988,6 +988,7 @@ let arteVez = 0;
 function mostrarArte(imgs) {
   const fundo = $('#arte-fundo'), cam = fundo.querySelectorAll('i');
   const lista = (imgs || []).filter(Boolean), chave = lista.join('|');
+  document.body.classList.toggle('com-arte', !!lista.length);
   if (!lista.length) { cam.forEach(c => { c.classList.remove('on'); c.dataset.chave = ''; }); fundo.classList.remove('on'); return; }
   if (cam[arteVez % 2].dataset.chave === chave) return;
   arteVez++;
