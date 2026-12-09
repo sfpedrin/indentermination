@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   abrirLoja: id => ipcRenderer.invoke('jogo:loja', id),
   explorar: forcar => ipcRenderer.invoke('explorar:carregar', !!forcar),
   buscarLojas: termo => ipcRenderer.invoke('explorar:buscar', termo),
+  detalheLoja: a => ipcRenderer.invoke('explorar:detalhe', a),
   abrirLojaExplorar: alvo => ipcRenderer.invoke('explorar:loja', alvo),
   infoAtualizacao: () => ipcRenderer.invoke('atualizacao:info'),
   verificarAtualizacao: () => ipcRenderer.invoke('atualizacao:verificar'),

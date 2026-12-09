@@ -94,6 +94,25 @@ function iconeDe(id) {
   const d = ICONES[id.startsWith('col:') ? 'col' : id];
   return d ? `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>` : '';
 }
+// Ícones desenhados dos botões (traço fino, mesma família dos ícones do menu).
+const SVG = {
+  play: '<path d="M8 5.2v13.6L19 12 8 5.2Z" fill="currentColor"/>',
+  voltar: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
+  pasta: ICONES.col, estrela: ICONES.fav, biblioteca: ICONES.todos,
+  loja: '<path d="M5 8h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  recarregar: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+  paleta: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.5-.9-2.5 0-1 .8-1.8 1.8-1.8h2.1a3.7 3.7 0 0 0 3.7-3.7C20.5 6.9 16.7 3.5 12 3.5Z"/><circle cx="7.8" cy="11.2" r="1"/><circle cx="10.6" cy="7.6" r="1"/><circle cx="15.1" cy="7.9" r="1"/>',
+  engrenagem: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
+  globo: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.6 3.4 5.4 3.4 8.5s-1 5.9-3.4 8.5c-2.4-2.6-3.4-5.4-3.4-8.5s1-5.9 3.4-8.5Z"/>',
+  baixar: '<path d="M12 4v11"/><path d="m7 10.5 5 4.5 5-4.5"/><path d="M5 20h14"/>',
+  fechar: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  esq: '<path d="m14.5 6-6 6 6 6"/>', dir: '<path d="m9.5 6 6 6-6 6"/>'
+};
+const svg = n => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[n] || ''}</svg>`;
+function iconeEm(b, n, texto) { b.innerHTML = svg(n); if (texto) b.append(el('span', '', texto)); }
+
 function itemMenu(id, rotulo, n, apagavel) {
   const b = el('button', 'item' + (filtro === id ? ' ativo' : ''));
   b.dataset.filtro = id;
@@ -196,7 +215,7 @@ function desenharGrade() {
   const v = $('#vazio');
   v.hidden = l.length > 0;
   if (!l.length) {
-    v.textContent = dados.jogos.length === 0 ? 'Nenhum jogo encontrado ainda. Use "Procurar jogos de novo" ou "Adicionar jogo".'
+    v.textContent = dados.jogos.length === 0 ? 'Nenhum jogo encontrado ainda. Use os botões de procurar jogos (↻) ou adicionar jogo (+), no pé do menu.'
       : filtro === 'fav' ? 'Você ainda não favoritou nenhum jogo. Abra um jogo e clique em Favoritar.'
       : filtro === 'recentes' ? 'Os jogos que você abrir por aqui aparecem nesta lista.'
       : 'Nenhum jogo combina com esse filtro ou busca.';
@@ -209,7 +228,7 @@ function desenharGrade() {
 
 function aplicarVista() {
   const ex = filtro === 'explorar';
-  $('#explorar').hidden = !ex || !!abertoId;
+  $('#explorar').hidden = !ex || !!abertoId || !!lojaAberta;
   $('#biblioteca').hidden = ex || !!abertoId;
   if (ex && !exCarregado) carregarExplorar(false);
 }
@@ -241,10 +260,13 @@ function desenharJogo() {
   $('#tj-nome').textContent = j.nome;
   const meta = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
   $('#tj-meta').textContent = meta; $('#tj-meta').hidden = !meta;
-  $('#tj-jogar').textContent = j.naoInstalado ? 'Instalar na ' + j.loja : j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar';
+  iconeEm($('#tj-jogar'), j.naoInstalado ? 'baixar' : j.lancar && j.lancar.tipo === 'pasta' ? 'pasta' : 'play', j.naoInstalado ? 'Instalar na ' + j.loja : j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar');
+  mostrarArte([j.hero, j.capa]);
   $('#tj-pasta').hidden = !j.pasta;
   $('#tj-loja-btn').hidden = !temLoja(j);
-  $('#tj-fav').textContent = j.favorito ? '★ Favorito' : 'Favoritar';
+  const fav = $('#tj-fav'), tf = j.favorito ? 'Tirar dos favoritos' : 'Favoritar';
+  fav.classList.toggle('on', !!j.favorito); fav.dataset.dica = tf; fav.setAttribute('aria-label', tf); fav.setAttribute('aria-pressed', j.favorito ? 'true' : 'false');
+  if (dicaAlvo === fav) mostrarDica(fav);
   $('#tj-desc').textContent = j.descricao || 'Ainda não tenho a descrição deste jogo. Jogos da Steam recebem sozinhos; para os outros, use a chave do SteamGridDB em Configurações para capas.';
   $('#tj-desc').classList.toggle('sem', !j.descricao);
 
@@ -287,16 +309,18 @@ function abrirJogo(id) {
   rolagemGrade = $('#grade').scrollTop; ultimoCard = id;
   abertoId = id; focoId = id;
   desenharJogo();
+  if (lojaAberta) fecharLojaJogo(true);
   $('#biblioteca').hidden = true;
   $('#explorar').hidden = true;
   const t = $('#tela-jogo'); t.hidden = false; t.scrollTop = 0;
   if (!semMovimento()) t.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  $('#tj-jogar').focus({ preventScroll: true });
+  if (document.body.classList.contains('modo-controle')) $('#tj-jogar').focus({ preventScroll: true });
 }
 function fecharJogo() {
   if (!abertoId && $('#tela-jogo').hidden) return;
   abertoId = null;
   $('#tela-jogo').hidden = true;
+  mostrarArte(null);
   aplicarVista();
   $('#grade').scrollTop = rolagemGrade;
   const c = ultimoCard && document.querySelector(`.jogo[data-id="${CSS.escape(ultimoCard)}"]`);
@@ -332,7 +356,7 @@ document.addEventListener('click', async e => {
     return;
   }
   const item = e.target.closest('.item');
-  if (item) { if (abertoId) fecharJogo(); filtro = item.dataset.filtro; pedirEntrada = true; desenharTudo(); return; }
+  if (item) { if (abertoId) fecharJogo(); if (lojaAberta) fecharLojaJogo(); filtro = item.dataset.filtro; pedirEntrada = true; desenharTudo(); return; }
   const jogo = e.target.closest('.jogo');
   if (jogo) { abrirJogo(jogo.dataset.id); return; }
 
@@ -372,7 +396,8 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-  if ($('#aparencia').classList.contains('aberta')) fecharGaveta(); else if (abertoId) fecharJogo();
+  if (!$('#visor').hidden) fecharVisor();
+  else if ($('#aparencia').classList.contains('aberta')) fecharGaveta(); else if (abertoId) fecharJogo(); else if (lojaAberta) fecharLojaJogo();
 });
 
 // Passar o mouse sobre um pôster troca a faixa de destaque.
@@ -414,7 +439,9 @@ function escopo() {
   const dlg = document.querySelector('dialog[open]');
   if (dlg) return dlg;
   if ($('#aparencia').classList.contains('aberta')) return $('#aparencia');
+  if (!$('#visor').hidden) return $('#visor');
   if (abertoId) return $('#tela-jogo');
+  if (lojaAberta) return $('#tela-loja');
   return document.body;
 }
 function focaveis() {
@@ -624,12 +651,12 @@ $('#a-importar').addEventListener('click', async () => { dados = await window.ap
 $('#a-padrao').addEventListener('click', async () => { if (confirm('Voltar o visual ao padrão? Seus jogos e anotações não mudam.')) { dados = await window.api.resetarVisual(); aplicarVisual(); desenharAparencia(); desenharTudo(); } });
 
 async function carregar() {
-  $('#atualizar').textContent = 'Procurando…';
+  $('#atualizar').classList.add('girando');
   dados = await window.api.carregar();
   aplicarVisual();
   pedirEntrada = true;
   desenharTudo();
-  $('#atualizar').textContent = 'Procurar jogos de novo';
+  $('#atualizar').classList.remove('girando');
 }
 $('#config').addEventListener('click', async () => {
   abaCfg('geral');
@@ -801,6 +828,7 @@ function recomendar(itens) {
 }
 function cartaoEx(c, motivo) {
   const b = el('button', 'ex-card');
+  b._item = c;
   if (c.loja === 'Steam') b.dataset.steam = c.id;
   else if (c.loja === 'GOG') b.dataset.gog = c.url;
   else if (c.loja === 'Epic') b.dataset.epic = c.slug;
@@ -816,7 +844,7 @@ function cartaoEx(c, motivo) {
   const pr = el('div', 'ex-preco'), v = el('span');
   if (c.original) v.append(el('s', '', c.original));
   v.append(c.preco || c.lancamento || 'Ver preço na loja');
-  pr.append(v, el('span', 'ir', 'Abrir na loja →'));
+  pr.append(v, el('span', 'ir', 'Ver jogo →'));
   info.append(pr);
   b.append(img, info);
   return b;
@@ -855,8 +883,10 @@ function desenharExplorar() {
 }
 async function carregarExplorar(forcar) {
   exCarregado = true;
+  $('#ex-atualizar').classList.add('girando');
   if (!exBusca) $('#ex-corpo').replaceChildren(el('p', 'sem', 'Buscando jogos…'));
   exDados = await window.api.explorar(forcar);
+  $('#ex-atualizar').classList.remove('girando');
   desenharExplorar();
 }
 async function buscarExplorar(q) {
@@ -883,8 +913,8 @@ $('#ex-atualizar').addEventListener('click', () => carregarExplorar(true));
 $('#ex-corpo').addEventListener('click', e => {
   const t = e.target.closest('[data-exaba]');
   if (t) { exAba = t.dataset.exaba; desenharExplorar(); return; }
-  const c = e.target.closest('.ex-card'); if (!c) return;
-  window.api.abrirLojaExplorar({ steam: c.dataset.steam, epic: c.dataset.epic, gog: c.dataset.gog });
+  const c = e.target.closest('.ex-card'); if (!c || !c._item) return;
+  abrirLojaJogo(c._item);
 });
 
 // ---------- Contas conectadas ----------
@@ -930,3 +960,167 @@ async function abrirContas() {
     lista.append(card);
   }
 }
+
+
+// ---------- Ícones nos botões fixos ----------
+document.querySelectorAll('[data-ico]').forEach(b => b.insertAdjacentHTML('afterbegin', svg(b.dataset.ico)));
+
+// ---------- Dicas (nome do botão ao passar o mouse) ----------
+const dica = el('div'); dica.id = 'dica'; dica.setAttribute('role', 'tooltip'); document.body.append(dica);
+let dicaAlvo = null;
+function mostrarDica(alvo) {
+  dicaAlvo = alvo; dica.textContent = alvo.dataset.dica;
+  const r = alvo.getBoundingClientRect(), d = dica.getBoundingClientRect();
+  let top = r.top - d.height - 10;
+  if (top < 44) top = r.bottom + 10;
+  dica.style.left = Math.max(8, Math.min(innerWidth - d.width - 8, r.left + r.width / 2 - d.width / 2)) + 'px';
+  dica.style.top = top + 'px';
+  dica.classList.add('on');
+}
+function esconderDica() { dicaAlvo = null; dica.classList.remove('on'); }
+document.addEventListener('mouseover', e => { const a = e.target.closest && e.target.closest('[data-dica]'); if (a && a !== dicaAlvo) mostrarDica(a); else if (!a && dicaAlvo) esconderDica(); });
+document.addEventListener('focusin', e => { const a = e.target.closest && e.target.closest('[data-dica]'); if (a && a.matches(':focus-visible')) mostrarDica(a); else esconderDica(); });
+document.addEventListener('scroll', esconderDica, true);
+window.addEventListener('blur', esconderDica);
+
+// ---------- Arte do jogo no fundo da janela (desfocada) ----------
+let arteVez = 0;
+function mostrarArte(imgs) {
+  const fundo = $('#arte-fundo'), cam = fundo.querySelectorAll('i');
+  const lista = (imgs || []).filter(Boolean), chave = lista.join('|');
+  if (!lista.length) { cam.forEach(c => { c.classList.remove('on'); c.dataset.chave = ''; }); fundo.classList.remove('on'); return; }
+  if (cam[arteVez % 2].dataset.chave === chave) return;
+  arteVez++;
+  const nova = cam[arteVez % 2], velha = cam[(arteVez + 1) % 2];
+  nova.style.backgroundImage = lista.map(u => `url("${url(u)}")`).join(', ');
+  nova.dataset.chave = chave; velha.dataset.chave = '';
+  nova.classList.add('on'); velha.classList.remove('on'); fundo.classList.add('on');
+}
+
+// ---------- Tela de cada jogo do Explorar ----------
+let lojaAberta = null, lojaX = null, rolagemEx = 0;
+const normal = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+function donoDe(c) {
+  return (c.loja === 'Steam' && dados.jogos.find(j => String(j.steamAppId || '') === String(c.id))) || dados.jogos.find(j => normal(j.nome) === normal(c.nome)) || null;
+}
+const camadas = l => l.filter(Boolean).map(u => `url("${url(u)}")`).join(', ');
+function ehGratis(x) { return !!x.gratis || /gr[aá]tis/i.test(x.preco || ''); }
+function desenharLoja(c, d) {
+  const x = lojaX = { ...c, ...(d || {}) };
+  const t = $('#tela-loja');
+  t.style.setProperty('--h', matiz(x.nome));
+  t.classList.toggle('carregando', !d);
+  const artes = [...(x.arte || []), c.imagem];
+  $('#tl-hero').style.backgroundImage = camadas(artes);
+  mostrarArte(artes);
+  $('#tl-poster').style.backgroundImage = camadas([x.capa, c.capaV, x.capaReserva, c.imagem]);
+  $('#tl-loja').textContent = x.loja;
+  const dono = donoDe(c);
+  $('#tl-tenho').hidden = !dono;
+  $('#tl-nome').textContent = x.nome;
+  const meta = [x.dev, x.lancamento, (x.generos || []).slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+  $('#tl-meta').textContent = meta; $('#tl-meta').hidden = !meta;
+  $('#tl-valor').textContent = x.preco || (x.emBreve ? 'Em breve' : 'Ver preço na loja');
+  $('#tl-original').textContent = x.original || '';
+  $('#tl-desc').hidden = !x.desconto; $('#tl-desc').textContent = '-' + x.desconto + '%';
+  const gratis = ehGratis(x);
+  let rot = 'Comprar na ' + x.loja, ic = 'loja';
+  if (dono) { rot = 'Abrir na biblioteca'; ic = 'biblioteca'; }
+  else if (x.emBreve) rot = 'Ver na ' + x.loja;
+  else if (gratis) { rot = x.loja === 'Epic' ? 'Resgatar grátis' : 'Baixar grátis'; ic = 'baixar'; }
+  iconeEm($('#tl-acao'), ic, rot);
+  $('#tl-web').hidden = x.loja === 'GOG' && !dono;
+  $('#tl-web').dataset.dica = 'Abrir a página da ' + x.loja + ' no navegador';
+
+  // Sobre
+  const resumo = x.resumo || x.desc || '';
+  $('#tl-resumo').textContent = resumo; $('#tl-resumo').hidden = !resumo;
+  // Tira do texto longo os parágrafos que só repetem o resumo.
+  const texto = (x.texto || '').split(/\n+/).filter(pg => !resumo || normal(pg) !== normal(resumo)).join('\n').trim();
+  const tx = $('#tl-texto'); tx.textContent = texto; tx.classList.remove('aberto'); tx.hidden = !texto;
+  $('#tl-mais').hidden = !texto || texto.length < 420; $('#tl-mais').textContent = 'Ler mais';
+  if (!resumo && !texto) { $('#tl-resumo').hidden = false; $('#tl-resumo').textContent = d ? 'A loja não mandou a descrição deste jogo.' : 'Carregando…'; }
+
+  // Imagens
+  const gal = $('#tl-galeria'); gal.replaceChildren();
+  (x.imagens || []).forEach((im, i) => {
+    const b = el('button'); b.style.backgroundImage = camadas([im.mini]); b.dataset.vi = i; b.setAttribute('aria-label', `Ver imagem ${i + 1}`);
+    b.style.setProperty('--i', i); gal.append(b);
+  });
+  $('#tl-galeria-sec').hidden = !(x.imagens || []).length;
+
+  // Download
+  const dl = $('#tl-download'); dl.replaceChildren();
+  if (!d) { for (let i = 0; i < 4; i++) dl.append(el('div', 'stat esqueleto')); }
+  else {
+    dl.append(statCard(x.tamanho || 'Não informado', x.loja === 'Steam' ? 'espaço no disco (mínimo)' : 'tamanho do download'));
+    if ((x.plataformas || []).length) dl.append(statCard(x.plataformas.join(', '), 'sistemas'));
+    if (x.ptbr !== undefined) dl.append(statCard(x.ptbr ? 'Sim' : 'Não', 'em português do Brasil'));
+    if (x.nota) { const s = statCard(String(x.nota), 'nota no Metacritic'); s.classList.add(x.nota >= 75 ? 'nota-boa' : x.nota >= 50 ? 'nota-media' : 'nota-baixa'); dl.append(s); }
+    else if (x.avaliacoes) dl.append(statCard(x.avaliacoes.toLocaleString('pt-BR'), 'recomendações na Steam'));
+    if (d.falhou) dl.append(el('p', 'sem tl-aviso', 'Não consegui buscar todos os detalhes agora. Veja sua internet.'));
+  }
+  const rq = $('#tl-req'); rq.replaceChildren();
+  for (const [k, v] of (x.req || [])) rq.append(el('dt', '', k), el('dd', '', v));
+  $('#tl-req-sec').hidden = !(x.req || []).length;
+  const dt = $('#tl-detalhes'); dt.replaceChildren();
+  const linha = (r, v) => { if (v) dt.append(el('dt', '', r), el('dd', '', v)); };
+  linha('Loja', x.loja); linha('Desenvolvedora', x.dev); linha('Distribuidora', x.editora !== x.dev ? x.editora : '');
+  linha('Lançamento', x.lancamento); linha('Gêneros', (x.generos || []).join(', '));
+  linha('Classificação', x.idade ? x.idade + ' anos' : ''); linha('Controle', x.controle ? 'Suporte completo' : '');
+}
+async function abrirLojaJogo(c) {
+  esconderDica();
+  rolagemEx = $('#explorar').scrollTop;
+  lojaAberta = c;
+  $('#explorar').hidden = true;
+  const t = $('#tela-loja'); t.hidden = false; t.scrollTop = 0;
+  desenharLoja(c, null);
+  if (document.body.classList.contains('modo-controle')) $('#tl-acao').focus({ preventScroll: true });
+  const d = c.loja === 'Epic' ? null : await window.api.detalheLoja({ loja: c.loja, id: c.id });
+  if (lojaAberta !== c) return;
+  desenharLoja(c, d || { falhou: c.loja !== 'Epic' });
+}
+function fecharLojaJogo(silencioso) {
+  if (!lojaAberta) return;
+  lojaAberta = null; lojaX = null;
+  $('#tela-loja').hidden = true;
+  if (silencioso) return;
+  mostrarArte(null);
+  aplicarVista();
+  $('#explorar').scrollTop = rolagemEx;
+}
+const alvoLoja = c => ({ steam: c.loja === 'Steam' ? c.id : undefined, epic: c.loja === 'Epic' ? c.slug : undefined, gog: c.loja === 'GOG' ? c.url : undefined });
+$('#tl-voltar').addEventListener('click', () => fecharLojaJogo());
+$('#tl-acao').addEventListener('click', () => {
+  const c = lojaAberta, x = lojaX; if (!c) return;
+  const dono = donoDe(c);
+  if (dono) { abrirJogo(dono.id); return; }
+  window.api.abrirLojaExplorar({ ...alvoLoja(c), modo: c.loja === 'Steam' && ehGratis(x) && !x.emBreve ? 'instalar' : 'app' });
+});
+$('#tl-web').addEventListener('click', () => { if (lojaAberta) window.api.abrirLojaExplorar(alvoLoja(lojaAberta)); });
+$('#tl-mais').addEventListener('click', () => { const t = $('#tl-texto'), ab = t.classList.toggle('aberto'); $('#tl-mais').textContent = ab ? 'Ler menos' : 'Ler mais'; });
+
+// Visor de imagens
+let visorI = 0;
+function abrirVisor(i) {
+  const l = (lojaX && lojaX.imagens) || []; if (!l.length) return;
+  visorI = (i + l.length) % l.length;
+  const img = $('#visor-img'); img.src = l[visorI].grande; img.alt = `Imagem ${visorI + 1} de ${l.length}`;
+  if ($('#visor').hidden) { $('#visor').hidden = false; $('#visor-fechar').focus(); }
+  else if (!semMovimento()) img.animate([{ opacity: .3, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+}
+function fecharVisor() {
+  $('#visor').hidden = true;
+  const b = document.querySelector(`#tl-galeria [data-vi="${visorI}"]`); if (b) b.focus({ preventScroll: true });
+}
+$('#tl-galeria').addEventListener('click', e => { const b = e.target.closest('[data-vi]'); if (b) abrirVisor(Number(b.dataset.vi)); });
+$('#visor-ant').addEventListener('click', () => abrirVisor(visorI - 1));
+$('#visor-prox').addEventListener('click', () => abrirVisor(visorI + 1));
+$('#visor-fechar').addEventListener('click', fecharVisor);
+$('#visor').addEventListener('click', e => { if (e.target.id === 'visor') fecharVisor(); });
+document.addEventListener('keydown', e => {
+  if ($('#visor').hidden) return;
+  if (e.key === 'ArrowLeft') abrirVisor(visorI - 1);
+  else if (e.key === 'ArrowRight') abrirVisor(visorI + 1);
+});

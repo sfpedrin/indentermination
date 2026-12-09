@@ -506,7 +506,7 @@ function itemGog(p, listas) {
   const pr = p.price || {};
   return {
     loja: 'GOG', id: 'gog-' + p.id, nome: p.title, url: p.storeLink || `https://www.gog.com/game/${p.slug}`,
-    imagem: p.coverHorizontal || '', generos: (p.genres || []).map(g => g.name).slice(0, 3),
+    imagem: p.coverHorizontal || '', capaV: p.coverVertical || '', generos: (p.genres || []).map(g => g.name).slice(0, 3),
     preco: pr.final ? (pr.finalMoney && Number(pr.finalMoney.amount) === 0 ? 'Grátis' : pr.final) : '',
     original: pr.discount ? pr.base : '', desconto: pr.discount ? Math.abs(parseInt(pr.discount, 10)) || 0 : 0, listas
   };
@@ -575,11 +575,89 @@ ipcMain.handle('explorar:carregar', async (_e, forcar) => {
 });
 ipcMain.handle('explorar:loja', async (_e, alvo) => {
   let u = null;
-  if (/^\d+$/.test(String(alvo.steam || ''))) u = `https://store.steampowered.com/app/${alvo.steam}`;
+  // Abrir direto no aplicativo da loja (Steam/Epic); se não der, cai na página da web.
+  const tentar = async x => { try { await shell.openExternal(x); return true; } catch { return false; } };
+  const sid = /^\d+$/.test(String(alvo.steam || '')) ? alvo.steam : null;
+  if (alvo.modo === 'instalar' && sid && await tentar(`steam://install/${sid}`)) return;
+  if (alvo.modo === 'app' && sid && await tentar(`steam://store/${sid}`)) return;
+  if (alvo.modo === 'app' && /^[a-z0-9-]+$/i.test(String(alvo.epic || '')) && await tentar(`com.epicgames.launcher://store/p/${alvo.epic}`)) return;
+  if (sid) u = `https://store.steampowered.com/app/${sid}`;
   else if (/^[a-z0-9-]+$/i.test(String(alvo.epic || ''))) u = `https://store.epicgames.com/pt-BR/p/${alvo.epic}`;
   else if (/^https:\/\/www\.gog\.com\/[\w\/-]+$/.test(String(alvo.gog || ''))) u = alvo.gog;
   else if (typeof alvo.epicBusca === 'string') u = 'https://store.epicgames.com/pt-BR/browse?q=' + encodeURIComponent(alvo.epicBusca.slice(0, 80)) + '&sortBy=relevancy';
   if (u) await shell.openExternal(u);
+});
+// Tela de cada jogo do Explorar: detalhes, imagens, tamanho do download e requisitos.
+const detalheLoja = new Map();
+const semHtml = s => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|h\d|div)>/gi, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const gb = b => b >= 1e9 ? (b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+function requisitos(html) {
+  const r = [];
+  for (const li of String(html || '').split(/<li>/i).slice(1)) {
+    const mm = li.match(/<strong>([^<]+?)<\/strong>([\s\S]*)/i);
+    if (!mm) continue;
+    const k = mm[1].replace(/:\s*$/, '').trim(), v = semHtml(mm[2]);
+    if (k && v && !/outras|observa|som/i.test(k)) r.push([k, v.slice(0, 160)]);
+  }
+  return r;
+}
+async function detalheSteam(id) {
+  const r = await json(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=br&l=brazilian`);
+  const d = r && r[id] && r[id].success && r[id].data;
+  if (!d) return null;
+  const req = requisitos(d.pc_requirements && d.pc_requirements.minimum);
+  const disco = req.find(([k]) => /armazen|disco|storage|espa/i.test(k));
+  const p = d.price_overview, base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
+  const shots = d.screenshots || [];
+  return {
+    nome: d.name, resumo: semHtml(d.short_description), texto: semHtml(d.about_the_game || d.detailed_description).slice(0, 5000),
+    capa: base + 'library_600x900.jpg', capaReserva: d.header_image,
+    arte: [base + 'library_hero.jpg', d.background_raw, shots[0] && shots[0].path_full].filter(Boolean),
+    imagens: shots.slice(0, 9).map(s => ({ mini: s.path_thumbnail, grande: s.path_full })),
+    dev: (d.developers || []).join(', '), editora: (d.publishers || []).join(', '),
+    lancamento: (d.release_date && d.release_date.date) || '', emBreve: !!(d.release_date && d.release_date.coming_soon),
+    generos: (d.genres || []).map(g => g.description), gratis: !!d.is_free,
+    preco: d.is_free ? 'Grátis' : p ? p.final_formatted : '', original: p && p.discount_percent ? p.initial_formatted : '', desconto: p ? p.discount_percent : 0,
+    tamanho: disco ? ((disco[1].match(/[\d.,]+\s*[GM]B/i) || [disco[1]])[0]) : '',
+    ptbr: /portugu[eê]s[^,<]{0,6}brasil/i.test(d.supported_languages || ''),
+    plataformas: Object.entries(d.platforms || {}).filter(([, v]) => v).map(([k]) => ({ windows: 'Windows', mac: 'Mac', linux: 'Linux' })[k] || k),
+    req: req.filter(([k]) => !/armazen|disco|storage|espa/i.test(k)),
+    nota: d.metacritic ? d.metacritic.score : null, avaliacoes: d.recommendations ? d.recommendations.total : 0,
+    controle: d.controller_support === 'full', idade: Number(d.required_age) || 0
+  };
+}
+async function detalheGog(gid) {
+  const n = String(gid).replace(/^gog-/, '');
+  if (!/^\d+$/.test(n)) return null;
+  const d = await json(`https://api.gog.com/products/${n}?expand=description,screenshots,downloads&locale=pt-BR`);
+  if (!d || !d.title) return null;
+  const https = u => u ? (String(u).startsWith('//') ? 'https:' + u : String(u)) : '';
+  const inst = ((d.downloads && d.downloads.installers) || []).filter(x => x.os === 'windows');
+  const tam = inst.reduce((s, x) => Math.max(s, x.total_size || 0), 0);
+  const ling = d.languages || {};
+  const desc = d.description || {};
+  return {
+    nome: d.title, resumo: semHtml(desc.lead), texto: semHtml(desc.full).slice(0, 5000),
+    arte: [https(d.images && d.images.background)].filter(Boolean),
+    imagens: (d.screenshots || []).slice(0, 9).map(s => ({ mini: s.formatter_template_url.replace('{formatter}', 'product_card_v2_thumbnail_271').replace(/\.png$/, '.jpg'), grande: s.formatter_template_url.replace('{formatter}', 'ggvgl_2x').replace(/\.png$/, '.jpg') })),
+    lancamento: d.release_date ? new Date(d.release_date).toLocaleDateString('pt-BR') : '',
+    tamanho: tam ? gb(tam) : '', ptbr: Object.keys(ling).some(k => /^(br|pt-br)$/i.test(k)) || Object.values(ling).some(v => /brasil/i.test(v)),
+    plataformas: Object.entries(d.content_system_compatibility || {}).filter(([, v]) => v).map(([k]) => ({ windows: 'Windows', osx: 'Mac', linux: 'Linux' })[k] || k)
+  };
+}
+ipcMain.handle('explorar:detalhe', async (_e, alvo) => {
+  if (!alvo) return null;
+  const k = alvo.loja + ':' + alvo.id;
+  if (detalheLoja.has(k)) return detalheLoja.get(k);
+  let d = null;
+  try {
+    if (alvo.loja === 'Steam' && /^\d+$/.test(String(alvo.id))) d = await detalheSteam(Number(alvo.id));
+    else if (alvo.loja === 'GOG') d = await detalheGog(alvo.id);
+  } catch {}
+  if (d) detalheLoja.set(k, d);
+  return d;
 });
 // Busca em toda a loja da Steam e da GOG (a Epic bloqueia programas; abre no navegador).
 const detalheBusca = new Map();

@@ -8,15 +8,16 @@
 </head>
 <body>
 <div id="aurora" aria-hidden="true"><i></i><i></i><i></i><i class="grao"></i></div>
+<div id="arte-fundo" aria-hidden="true"><i></i><i></i></div>
 <div id="barra-janela" aria-hidden="true"></div>
 <aside id="lateral">
   <div class="marca"><i></i>Ludoteca</div>
   <nav id="menu"></nav>
   <div class="rodape">
-    <button id="adicionar" class="btn-fantasma">+ Adicionar jogo</button>
-    <button id="atualizar" class="btn-fantasma">Procurar jogos de novo</button>
-    <button id="abrir-aparencia" class="btn-fantasma">Aparência</button>
-    <button id="config" class="btn-fantasma">Configurações</button>
+    <button id="adicionar" class="ico-btn" data-ico="mais" data-dica="Adicionar jogo" aria-label="Adicionar jogo"></button>
+    <button id="atualizar" class="ico-btn" data-ico="recarregar" data-dica="Procurar jogos de novo" aria-label="Procurar jogos de novo"></button>
+    <button id="abrir-aparencia" class="ico-btn" data-ico="paleta" data-dica="Aparência" aria-label="Aparência"></button>
+    <button id="config" class="ico-btn" data-ico="engrenagem" data-dica="Configurações" aria-label="Configurações"></button>
   </div>
 </aside>
 
@@ -29,8 +30,8 @@
       <h1 id="d-nome"></h1>
       <p id="d-info"></p>
       <div class="d-acoes">
-        <button id="d-jogar" class="btn-jogar">Jogar</button>
-        <button id="d-detalhes" class="btn-fantasma">Detalhes</button>
+        <button id="d-jogar" class="btn-jogar" data-ico="play">Jogar</button>
+        <button id="d-detalhes" class="ico-btn" data-ico="info" data-dica="Ver a tela do jogo" aria-label="Ver a tela do jogo"></button>
       </div>
     </div>
   </section>
@@ -59,7 +60,7 @@
   <section id="explorar" hidden aria-label="Explorar jogos">
     <header class="ex-topo">
       <div><h1>Explorar</h1><p class="sem" id="ex-sub">Jogos para conhecer, escolhidos pelo que você joga.</p></div>
-      <button id="ex-atualizar" class="btn-fantasma">Atualizar lista</button>
+      <button id="ex-atualizar" class="ico-btn" data-ico="recarregar" data-dica="Atualizar lista" aria-label="Atualizar lista"></button>
     </header>
     <div class="ex-busca">
       <input id="ex-q" type="search" placeholder="Buscar qualquer jogo na Steam e na GOG…" autocomplete="off">
@@ -68,9 +69,39 @@
     <div id="ex-corpo"></div>
   </section>
 
+  <section id="tela-loja" hidden aria-label="Jogo da loja">
+    <div id="tl-hero">
+      <button id="tl-voltar" class="ico-btn" data-ico="voltar" data-dica="Voltar ao Explorar" aria-label="Voltar ao Explorar"></button>
+      <div class="tj-cabeca">
+        <div id="tl-poster"></div>
+        <div class="tj-titulo">
+          <div class="tl-selos"><span id="tl-loja" class="selo"></span><span id="tl-tenho" class="selo selo-tenho" hidden>Na sua biblioteca</span></div>
+          <h1 id="tl-nome"></h1>
+          <p id="tl-meta"></p>
+          <div class="tl-compra">
+            <div class="tl-preco"><span id="tl-desc" hidden></span><s id="tl-original"></s><b id="tl-valor"></b></div>
+            <button id="tl-acao" class="btn-jogar"></button>
+            <button id="tl-web" class="ico-btn" data-ico="globo" data-dica="Abrir a página no navegador" aria-label="Abrir a página no navegador"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tj-corpo">
+      <div class="tj-principal">
+        <section><h3>Sobre o jogo</h3><p id="tl-resumo" class="tl-lead"></p><div id="tl-texto" class="tl-texto"></div><button id="tl-mais" class="btn-texto" hidden>Ler mais</button></section>
+        <section id="tl-galeria-sec"><h3>Imagens</h3><div id="tl-galeria" class="tl-galeria"></div></section>
+      </div>
+      <aside class="tj-lateral">
+        <section><h3>Download</h3><div id="tl-download" class="tl-cartoes"></div></section>
+        <section id="tl-req-sec"><h3>Requisitos mínimos</h3><dl id="tl-req" class="tl-lista"></dl></section>
+        <section id="tl-det-sec"><h3>Detalhes</h3><dl id="tl-detalhes" class="tl-lista"></dl></section>
+      </aside>
+    </div>
+  </section>
+
   <section id="tela-jogo" hidden aria-label="Tela do jogo">
     <div id="tj-hero">
-      <button id="tj-voltar" class="btn-fantasma">← Voltar à biblioteca</button>
+      <button id="tj-voltar" class="ico-btn" data-ico="voltar" data-dica="Voltar" aria-label="Voltar"></button>
       <div class="tj-cabeca">
         <div id="tj-poster" class="poster"><b></b></div>
         <div class="tj-titulo">
@@ -79,9 +110,9 @@
           <p id="tj-meta"></p>
           <div class="tj-botoes">
             <button id="tj-jogar" class="btn-jogar">Jogar</button>
-            <button id="tj-pasta" class="btn-fantasma">Abrir pasta</button>
-            <button id="tj-loja-btn" class="btn-fantasma">Abrir na loja</button>
-            <button id="tj-fav" class="btn-fantasma">Favoritar</button>
+            <button id="tj-pasta" class="ico-btn" data-ico="pasta" data-dica="Abrir a pasta do jogo" aria-label="Abrir a pasta do jogo"></button>
+            <button id="tj-loja-btn" class="ico-btn" data-ico="loja" data-dica="Abrir na loja" aria-label="Abrir na loja"></button>
+            <button id="tj-fav" class="ico-btn" data-ico="estrela" data-dica="Favoritar" aria-label="Favoritar"></button>
           </div>
         </div>
       </div>
@@ -102,6 +133,12 @@
   </section>
   <div id="dicas" hidden aria-hidden="true"><span><b>A</b> Abrir</span><span><b>X</b> Jogar</span><span><b>Y</b> Favoritar</span><span><b>B</b> Voltar</span><span><b>LB</b><b>RB</b> Filtro</span></div>
 </main>
+<div id="visor" hidden role="dialog" aria-label="Imagem do jogo">
+  <img id="visor-img" alt="">
+  <button id="visor-ant" class="ico-btn" data-ico="esq" aria-label="Imagem anterior"></button>
+  <button id="visor-prox" class="ico-btn" data-ico="dir" aria-label="Próxima imagem"></button>
+  <button id="visor-fechar" class="ico-btn" data-ico="fechar" aria-label="Fechar"></button>
+</div>
 
 <div id="veu" hidden></div>
 <aside id="aparencia" role="dialog" aria-modal="true" aria-label="Aparência" aria-hidden="true">
@@ -132,7 +169,7 @@
   </div>
 </aside>
 <dialog id="cfg">
-  <div class="cfg-topo"><h2>Configurações</h2><button id="cfg-fechar" class="btn-fantasma">Fechar</button></div>
+  <div class="cfg-topo"><h2>Configurações</h2><button id="cfg-fechar" class="ico-btn" data-ico="fechar" data-dica="Fechar" aria-label="Fechar"></button></div>
   <div class="cfg-corpo">
     <div class="cfg-abas" role="tablist" aria-label="Seções das configurações">
       <button role="tab" class="aba on" data-aba="geral" aria-selected="true">Geral</button>

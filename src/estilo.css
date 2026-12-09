@@ -460,3 +460,95 @@ dialog::backdrop{background:rgba(4,5,9,.45);backdrop-filter:blur(6px)}
   .jogo,#biblioteca,#explorar,#tela-jogo,dialog[open]{animation:none}
   .poster::before{display:none}
 }
+
+
+/* =====================================================================
+   ÍCONES, DICAS, ARTE NO FUNDO E TELA DOS JOGOS DO EXPLORAR
+   ===================================================================== */
+.ico-btn{all:unset;box-sizing:border-box;cursor:pointer;position:relative;width:46px;height:46px;flex:none;display:inline-grid;place-items:center;border-radius:50%;
+  background:var(--leve);border:1px solid var(--borda-vidro);color:var(--texto);backdrop-filter:blur(12px);
+  transition:background .2s,border-color .2s,transform .25s var(--mola),color .2s,box-shadow .25s}
+.ico-btn .ico{width:20px;height:20px;transition:transform .3s var(--mola)}
+.ico-btn:hover{background:var(--leve2);border-color:color-mix(in srgb,var(--acento) 60%,transparent);transform:translateY(-2px);box-shadow:0 12px 24px -14px var(--acento)}
+.ico-btn:hover .ico{transform:scale(1.08)}
+.ico-btn:active{transform:scale(.92)}
+.ico-btn:focus-visible{outline:2px solid var(--acento-brilho);outline-offset:3px}
+.ico-btn.on{color:#ffd166;border-color:rgba(255,209,102,.55);background:rgba(255,209,102,.14)}
+.ico-btn.on .ico{fill:currentColor}
+.ico-btn.on:hover{box-shadow:0 12px 24px -12px rgba(255,209,102,.7)}
+#tj-hero .ico-btn,#tl-hero .ico-btn,#destaque .ico-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);color:#fff}
+#tj-hero .ico-btn.on{color:#ffd166;border-color:rgba(255,209,102,.6);background:rgba(255,209,102,.16)}
+#tj-voltar,#tl-voltar{width:42px;height:42px;align-self:flex-start}
+#tj-voltar:hover .ico,#tl-voltar:hover .ico{transform:translateX(-3px)}
+.btn-jogar{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.btn-jogar .ico{width:18px;height:18px;flex:none}
+.girando .ico{animation:girar-ico .9s linear infinite}
+@keyframes girar-ico{to{transform:rotate(360deg)}}
+.rodape{flex-direction:row;justify-content:space-between;gap:6px;padding:7px;border-radius:18px;background:var(--leve);border:1px solid var(--borda-vidro)}
+.rodape .ico-btn{width:44px;height:44px;border-radius:13px;background:transparent;border-color:transparent;backdrop-filter:none}
+.rodape .ico-btn:hover{background:var(--leve2);border-color:var(--borda-vidro)}
+.cfg-topo .ico-btn{width:40px;height:40px}
+.ex-topo .ico-btn{align-self:center}
+
+/* Dica flutuante */
+#dica{position:fixed;left:0;top:0;z-index:60;pointer-events:none;padding:6px 11px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;
+  background:var(--vidro-forte);backdrop-filter:blur(18px);border:1px solid var(--borda-vidro);color:var(--texto);box-shadow:0 12px 30px -10px rgba(0,0,0,.8);
+  opacity:0;transform:translateY(4px) scale(.96);transition:opacity .15s,transform .2s var(--mola)}
+#dica.on{opacity:1;transform:none}
+
+/* Arte do jogo cobrindo a janela, desfocada e escurecida */
+#arte-fundo{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#arte-fundo i{position:absolute;inset:-80px;background-size:cover;background-position:center;filter:blur(40px) saturate(1.3) brightness(.5);opacity:0;transform:scale(1.1);transition:opacity .8s ease,transform 1.4s var(--mola)}
+#arte-fundo i.on{opacity:1;transform:scale(1)}
+#arte-fundo::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 100% at 50% 0%,transparent 35%,rgba(4,5,9,.6));opacity:0;transition:opacity .8s}
+#arte-fundo.on::after{opacity:1}
+body.tema-claro #arte-fundo i{filter:blur(40px) saturate(1.1) brightness(1.1);}
+body.tema-claro #arte-fundo i.on{opacity:.55}
+
+/* Tela de um jogo do Explorar */
+#tela-loja{flex:1;overflow:auto;display:flex;flex-direction:column;min-height:0;animation:entrar .4s var(--mola)}
+#tl-hero{position:relative;flex:none;min-height:400px;margin:14px 14px 0;border-radius:20px;padding:22px 40px 32px;display:flex;flex-direction:column;justify-content:space-between;gap:30px;
+  color:#ece9e2;overflow:hidden;background-color:hsl(var(--h) 40% 14%);background-size:cover;background-position:center 25%;box-shadow:inset 0 0 0 1px var(--borda-vidro)}
+#tl-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,7,12,.92) 0%,rgba(6,7,12,.55) 50%,rgba(6,7,12,.08)),linear-gradient(0deg,rgba(6,7,12,.6),transparent 55%)}
+#tl-hero>*{position:relative;z-index:1}
+#tl-poster{width:180px;aspect-ratio:2/3;flex:none;border-radius:16px;background-color:hsl(var(--h) 45% 22%);background-size:cover;background-position:center;
+  box-shadow:0 22px 44px -14px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.15);animation:subir .6s var(--mola) both}
+.tl-selos{display:flex;gap:8px;margin-bottom:12px}
+.selo{display:inline-block;font-size:12px;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px)}
+.selo-tenho{background:var(--acento);color:var(--acento-texto);border-color:transparent;font-weight:600}
+#tl-nome{font-family:var(--titulo);font-stretch:75%;font-weight:700;font-size:54px;line-height:1;margin-bottom:8px;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+#tl-meta{color:#c3c7d6;margin-bottom:18px}
+.tl-compra{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tl-preco{display:flex;align-items:center;gap:10px;height:48px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);margin-right:4px}
+.tl-preco b{font-family:var(--titulo);font-size:20px;font-weight:700;white-space:nowrap}
+.tl-preco s{color:#a9aec0;font-size:13px}
+.tl-preco s:empty{display:none}
+#tl-desc{background:var(--acento);color:var(--acento-texto);font-weight:700;font-size:12px;padding:3px 8px;border-radius:999px}
+.tl-lead{font-size:16px;line-height:1.55;margin-bottom:12px}
+.tl-texto{white-space:pre-line;line-height:1.65;color:var(--suave);max-height:10em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent)}
+.tl-texto.aberto{max-height:none;-webkit-mask-image:none}
+#tl-mais{margin-top:8px}
+.tl-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.tl-galeria button{all:unset;cursor:pointer;aspect-ratio:16/9;border-radius:14px;background-color:var(--leve);background-size:cover;background-position:center;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:transform .3s var(--mola),box-shadow .3s;animation:subir .5s var(--mola) both;animation-delay:calc(var(--i,0) * 40ms)}
+.tl-galeria button:hover,.tl-galeria button:focus-visible{transform:translateY(-3px) scale(1.02);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 0 0 2px var(--acento),0 16px 30px -14px rgba(0,0,0,.8)}
+.tl-cartoes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tl-cartoes .tl-aviso{grid-column:1/-1}
+.stat.nota-boa b{color:#5fd38d}.stat.nota-media b{color:#f5c451}.stat.nota-baixa b{color:#ff6b6b}
+.tl-lista{display:grid;grid-template-columns:110px minmax(0,1fr);gap:9px 14px;font-size:13px}
+.tl-lista dt{color:var(--suave)}
+.tl-lista dd{margin:0;word-break:break-word;line-height:1.45}
+.esqueleto{min-height:74px;background:linear-gradient(100deg,var(--leve) 30%,var(--leve2) 50%,var(--leve) 70%) 0 0/300% 100%;animation:brilho 1.3s linear infinite}
+@keyframes brilho{from{background-position:100% 0}to{background-position:-50% 0}}
+
+/* Visor de imagens */
+#visor{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:rgba(4,5,9,.82);backdrop-filter:blur(16px);animation:entrar .3s var(--mola)}
+#visor img{max-width:84vw;max-height:82vh;border-radius:16px;box-shadow:0 30px 90px -20px #000,0 0 0 1px rgba(255,255,255,.1)}
+#visor .ico-btn{position:absolute;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
+#visor-ant{left:28px;top:calc(50% - 23px)}
+#visor-prox{right:28px;top:calc(50% - 23px)}
+#visor-fechar{right:28px;top:52px}
+
+@media (prefers-reduced-motion:reduce){
+  #arte-fundo i,.girando .ico,.esqueleto,#tela-loja,#tl-poster,.tl-galeria button,#visor{animation:none;transition:none}
+}
