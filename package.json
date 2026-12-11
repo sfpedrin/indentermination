@@ -1,6 +1,6 @@
 {
   "name": "biblioteca-de-jogos",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Ludoteca: a biblioteca dos jogos do PC",
   "main": "main.js",
   "scripts": {

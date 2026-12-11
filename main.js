@@ -508,7 +508,7 @@ ipcMain.handle('teclado:salvar', (_e, c) => {
   salvar(); ajustarBandeja();
   return { ...dados.config.atalhoTeclado, ok };
 });
-app.on('before-quit', () => { saindo = true; pararLeitor(); globalShortcut.unregisterAll(); });
+app.on('before-quit', () => { saindo = true; pararLeitor(); if (app.isReady()) globalShortcut.unregisterAll(); });
 
 const CAMPOS = ['favorito', 'etiquetas', 'nota', 'colecoes', 'oculto', 'nome'];
 
@@ -1072,7 +1072,7 @@ ipcMain.handle('colecoes:salvar', (_e, colecoes) => {
 // Os dados continuam na pasta de sempre, mesmo com o nome novo do app.
 app.setPath('userData', process.env.BJ_DADOS || path.join(app.getPath('appData'), 'biblioteca-de-jogos'));
 // Só uma janela por vez (evita abrir duas quando o programa já iniciou com o Windows).
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) app.exit(0); // a segunda cópia fecha na hora, sem barulho
 app.on('second-instance', () => mostrarJanela());
 
 // ---- Iniciar com o Windows ----
