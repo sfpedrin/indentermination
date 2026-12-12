@@ -1,4 +1,4 @@
-:root{
+﻿:root{
   --fundo:#090b11;--painel:#0f121b;--elevado:#161a26;--linha:#202637;
   --texto:#ece9e2;--suave:#8d93a8;--acento:#4d7cff;--acento-brilho:color-mix(in srgb,var(--acento) 65%,#fff);--raio:10px;--tam:170px;
   --titulo:"Bahnschrift","Segoe UI",sans-serif;--corpo:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
@@ -667,3 +667,11 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 .poster.larga{background-size:cover;background-position:center}
 .poster.larga::after{content:"";position:absolute;inset:0;backdrop-filter:blur(14px) brightness(.55);background:none;z-index:0}
 .larga-frente{position:absolute;inset:0;z-index:1;background-size:contain;background-repeat:no-repeat;background-position:center}
+
+/* Logos das lojas no menu */
+.ico-loja{width:20px!important;height:20px!important;border-radius:7px!important}
+.ico-loja svg{width:13px;height:13px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.rot:hover .ico-loja svg,.ativo .ico-loja svg{transform:scale(1.08)}
+.ico-loja svg{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.ct-ico svg{width:24px;height:24px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.ct-ico{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 16px -8px rgba(0,0,0,.6)}
