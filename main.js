@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut, session } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut, session, safeStorage } = require('electron');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
@@ -69,7 +69,8 @@ function atualizar() {
     }
   }
   // Biblioteca da Epic: completa capas dos instalados e acrescenta os não instalados.
-  for (const e of bibliotecaEpic()) {
+  const contaEpic = (dados.config.contas && dados.config.contas.epic && dados.config.contas.epic.jogos) || [];
+  for (const e of [...bibliotecaEpic(), ...contaEpic]) {
     const ja = lista.find(j => j.id === e.id) || lista.find(j => j.loja === 'Epic' && j.nome.toLowerCase() === e.nome.toLowerCase());
     if (ja) {
       if (!ja.capa && !ja.capaPropria && e.capa) ja.capa = e.capa;
@@ -829,10 +830,16 @@ async function consultarSteam(chave, id) {
 }
 // Cada loja tem uma "gaveta" de sessão só dela, guardada no PC. O login é feito na página oficial da loja;
 // a Ludoteca nunca vê a senha, só usa a sessão para ler a lista de jogos.
+// Epic: o login é o da própria Epic, o mesmo caminho que launchers livres (Legendary, Heroic) usam.
+// Depois do login a Epic entrega um código; com ele a Ludoteca pega uma chave de acesso que fica
+// guardada só neste PC, protegida pelo Windows, e serve para ler a lista de jogos da conta.
+const EPIC_APP = '34a02cf8f4414e29b15921876da36f9a', EPIC_CHAVE = 'daafbccc737745039dffe53d94fc76cf';
+const EPIC_CODIGO = `https://www.epicgames.com/id/api/redirect?clientId=${EPIC_APP}&responseType=code`;
+let epicCodigoNovo = null;
 const LOJAS = {
   steam: { nome: 'Steam', login: 'https://steamcommunity.com/login/home/?goto=', dominio: 'steamcommunity.com', cookie: 'steamLoginSecure', biblioteca: 'https://steamcommunity.com/my/games/?tab=all', launcher: 'steam://open/games', lista: true },
   gog: { nome: 'GOG', login: 'https://www.gog.com/en/account', dominio: 'gog.com', cookie: 'gog-al', biblioteca: 'https://www.gog.com/pt/account', launcher: 'goggalaxy://openGalaxyClient', lista: true },
-  epic: { nome: 'Epic Games', login: 'https://www.epicgames.com/id/login', dominio: 'epicgames.com', cookie: 'EPIC_SSO', biblioteca: 'https://www.epicgames.com/account/transactions', launcher: 'com.epicgames.launcher://store' },
+  epic: { nome: 'Epic Games', login: 'https://www.epicgames.com/id/login?redirectUrl=' + encodeURIComponent(EPIC_CODIGO), dominio: 'epicgames.com', cookie: 'EPIC_SSO', biblioteca: 'https://www.epicgames.com/account/transactions', launcher: 'com.epicgames.launcher://store', lista: true },
   xbox: { nome: 'Xbox', login: 'https://www.xbox.com/pt-BR/auth/msa?action=logIn', dominio: 'live.com', cookie: ['MSPAuth', 'MSPProf'], biblioteca: 'https://www.xbox.com/pt-BR/play', launcher: 'xbox://', lista: true },
   amazon: { nome: 'Amazon Games', login: 'https://luna.amazon.com/claims/home', dominio: 'amazon.com', cookie: 'at-main', biblioteca: 'https://luna.amazon.com/claims/home', launcher: 'amazon-games://' },
   ea: { nome: 'EA App', login: 'https://www.ea.com/login', dominio: 'ea.com', biblioteca: 'https://myaccount.ea.com/', launcher: 'origin2://' },
@@ -862,8 +869,17 @@ function janelaLoja(loja, url, entrar) {
     const w = new BrowserWindow(entrar ? op : { ...op, width: 1200, height: 820 });
     w.webContents.setWindowOpenHandler(() => ({ action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: op.webPreferences } }));
     let ok = false;
+    const pronto = () => { ok = true; clearInterval(vigia); setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 900); };
     const vigia = entrar ? setInterval(async () => {
-      if (await logado(loja)) { ok = true; clearInterval(vigia); setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 900); }
+      if (w.isDestroyed()) return;
+      if (loja === 'epic') {
+        if (!w.webContents.getURL().startsWith('https://www.epicgames.com/id/api/redirect')) return;
+        const t = await w.webContents.executeJavaScript('document.body ? document.body.innerText : ""').catch(() => '');
+        let cod = null; try { cod = JSON.parse(t).authorizationCode; } catch {}
+        if (cod) { epicCodigoNovo = cod; pronto(); }
+        return;
+      }
+      if (await logado(loja)) pronto();
     }, 1200) : null;
     w.on('closed', async () => { if (vigia) clearInterval(vigia); res(ok || (entrar && await logado(loja, true))); });
     w.loadURL(url).catch(() => {});
@@ -947,6 +963,76 @@ async function gogPeloLogin() {
   const u = await lerJson('gog', 'https://embed.gog.com/userData.json');
   return { nome: (u && u.username) || '', jogos: produtos.map(p => ({ id: String(p.id), nome: p.title, imagem: p.image ? 'https:' + p.image + '_392.jpg' : '', url: p.url ? 'https://www.gog.com' + p.url : '' })) };
 }
+// ---- Epic: lista de jogos da conta ----
+async function epicToken(corpo) {
+  const r = await fetch('https://account-public-service-prod.ol.epicgames.com/account/api/oauth/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + Buffer.from(EPIC_APP + ':' + EPIC_CHAVE).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ...corpo, token_type: 'eg1' })
+  }).catch(() => null);
+  return r && r.ok ? r.json().catch(() => null) : null;
+}
+const trancar = t => { try { return safeStorage.isEncryptionAvailable() && t ? safeStorage.encryptString(t).toString('base64') : ''; } catch { return ''; } };
+const destrancar = t => { try { return t ? safeStorage.decryptString(Buffer.from(t, 'base64')) : ''; } catch { return ''; } };
+// Se o site da Epic ainda lembra do login, ele entrega um código novo sem pedir senha.
+const codigoEpic = () => lerPagina('epic', EPIC_CODIGO, 'document.body ? document.body.innerText : ""')
+  .then(t => { try { return JSON.parse(t).authorizationCode || null; } catch { return null; } });
+async function epicPeloLogin() {
+  const c = dados.config.contas && dados.config.contas.epic;
+  let tk = null;
+  if (epicCodigoNovo) { tk = await epicToken({ grant_type: 'authorization_code', code: epicCodigoNovo }); epicCodigoNovo = null; }
+  if (!tk && c && c.cofre) { const rt = destrancar(c.cofre); if (rt) tk = await epicToken({ grant_type: 'refresh_token', refresh_token: rt }); }
+  if (!tk) { const cod = await codigoEpic(); if (cod) tk = await epicToken({ grant_type: 'authorization_code', code: cod }); }
+  if (!tk || !tk.access_token) return { erro: 'sair' };
+  const h = { Authorization: 'Bearer ' + tk.access_token };
+  // 1) tudo que a conta tem
+  const recs = [];
+  let cursor = '';
+  for (let i = 0; i < 40; i++) {
+    const r = await json('https://library-service.live.use1a.on.epicgames.com/library/api/public/items?includeMetadata=true' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), h);
+    if (!r || !Array.isArray(r.records)) { if (!i) return { erro: 'rede' }; break; }
+    recs.push(...r.records);
+    cursor = r.responseMetadata && r.responseMetadata.nextCursor;
+    if (!cursor) break;
+  }
+  // 2) nome, capa e tipo de cada item (o catálogo responde por "namespace")
+  const porNs = new Map();
+  for (const x of recs) if (x.namespace && x.catalogItemId && x.namespace !== 'ue' && x.sandboxType !== 'PRIVATE') {
+    if (!porNs.has(x.namespace)) porNs.set(x.namespace, []);
+    porNs.get(x.namespace).push(x);
+  }
+  const catalogo = {};
+  const filas = [...porNs.entries()];
+  const trabalhar = async () => {
+    for (let job; (job = filas.shift());) {
+      const [ns, itens] = job;
+      for (let i = 0; i < itens.length; i += 40) {
+        const ids = itens.slice(i, i + 40).map(x => 'id=' + encodeURIComponent(x.catalogItemId)).join('&');
+        const r = await json(`https://catalog-public-service-prod06.ol.epicgames.com/catalog/api/shared/namespace/${encodeURIComponent(ns)}/bulk/items?${ids}&includeDLCDetails=true&includeMainGameDetails=true&country=BR&locale=pt-BR`, h);
+        if (r) Object.assign(catalogo, r);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, trabalhar));
+  // 3) só jogos (sem DLC, extras, testes ou ferramentas)
+  const jogos = [], vistos = new Set();
+  for (const x of recs) {
+    const it = catalogo[x.catalogItemId];
+    if (!it || !it.title || vistos.has(x.catalogItemId)) continue;
+    const cats = (it.categories || []).map(k => k.path);
+    if (!cats.includes('games') || cats.includes('addons') || it.mainGameItem) continue;
+    const nome = String(it.title).replace(/[®™]/g, '').trim();
+    const chave = nome.toLowerCase();
+    if (IGNORAR.test(nome) || /\b(tech beta|playtest|public test(ing)?|benchmark|demo)\b/i.test(nome) || vistos.has(chave)) continue;
+    vistos.add(x.catalogItemId); vistos.add(chave);
+    const img = t => ((it.keyImages || []).find(k => k.type === t) || {}).url || '';
+    jogos.push({ id: 'epic-' + x.catalogItemId, nome, ns: x.namespace, app: x.appName || '',
+      capa: img('DieselGameBoxTall') || img('Thumbnail'), hero: img('DieselGameBox') || img('DieselGameBoxWide'),
+      desenvolvedora: it.developer || '', descricao: String(it.description || '').replace(/<[^>]+>/g, '').slice(0, 600) });
+  }
+  return { nome: tk.displayName || '', cofre: trancar(tk.refresh_token), jogos };
+}
+
 const MOTIVOS = {
   sair: 'A sessão não está ativa. Toque em Entrar e faça o login de novo.',
   ler: 'Entrei na conta, mas não consegui ler a lista de jogos. No perfil da Steam, deixe "Detalhes do jogo" visível e tente de novo.',
@@ -964,6 +1050,10 @@ async function sincronizarConta(loja) {
     const r = await xboxPeloLogin();
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
     contas.xbox = { nome: r.nome, jogos: r.jogos, quando: Date.now(), conectado: true };
+  } else if (loja === 'epic') {
+    const r = await epicPeloLogin();
+    if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+    contas.epic = { nome: r.nome, cofre: r.cofre, jogos: r.jogos, quando: Date.now(), conectado: true };
   } else if (loja === 'gog') {
     const r = await gogPeloLogin();
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
@@ -1012,7 +1102,7 @@ let contasRevisadas = false;
 function revisarContas() {
   if (contasRevisadas) return; contasRevisadas = true;
   setTimeout(async () => {
-    for (const loja of ['steam', 'gog', 'xbox']) {
+    for (const loja of ['steam', 'gog', 'xbox', 'epic']) {
       const c = dados.config.contas && dados.config.contas[loja];
       if (c && Date.now() - (c.quando || 0) > 12 * 3600e3) await sincronizarConta(loja).catch(() => {});
     }
