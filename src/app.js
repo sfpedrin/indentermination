@@ -59,6 +59,16 @@ const achar = id => dados.jogos.find(j => j.id === id);
 function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
 
 // ---------- Filtro e ordem ----------
+// Quando o filtro Instalados/Não instalados esconde tudo, diz o porquê em vez de só "nenhum jogo".
+function vistaInstEsconde() {
+  if (vistaInst === 'todos') return '';
+  const v = vistaInst; vistaInst = 'todos';
+  const n = lista().length; vistaInst = v;
+  if (!n) return '';
+  const tudo = n === 1 ? 'O único jogo daqui' : `Os ${n} jogos daqui`;
+  return v === 'nao' ? `${tudo} ${n === 1 ? 'está instalado' : 'estão instalados'}. Toque em Todos, ao lado, para ver ${n === 1 ? 'ele' : 'eles'}.`
+    : `Nenhum jogo daqui está instalado neste PC. Toque em Todos, ao lado, para ver ${n === 1 ? 'o jogo' : `os ${n}`}.`;
+}
 function lista() {
   const q = $('#busca').value.trim().toLowerCase();
   let r = dados.jogos.filter(j => {
@@ -245,6 +255,7 @@ function desenharGrade() {
     v.textContent = dados.jogos.length === 0 ? 'Nenhum jogo encontrado ainda. Use os botões de procurar jogos (↻) ou adicionar jogo (+), no pé do menu.'
       : filtro === 'fav' ? 'Você ainda não favoritou nenhum jogo. Abra um jogo e clique em Favoritar.'
       : filtro === 'recentes' ? 'Os jogos que você abrir por aqui aparecem nesta lista.'
+      : vistaInstEsconde() ? vistaInstEsconde()
       : 'Nenhum jogo combina com esse filtro ou busca.';
   }
   const ni = l.filter(j => j.naoInstalado).length;
@@ -285,7 +296,7 @@ function desenharJogo() {
   pos.querySelector('b').textContent = sigla(j.nome);
   pos.querySelectorAll('.pg-ico,.pg-nome').forEach(x => x.remove());
   if (!j.capa) capaGerada(pos, j);
-  $('#tj-loja').textContent = j.loja;
+  $('#tj-loja').textContent = j.familia ? `${j.loja} · Família${j.dono ? ' (de ' + j.dono + ')' : ''}` : j.loja;
   $('#tj-nome').textContent = j.nome;
   const meta = [j.desenvolvedora, j.lancamento, (j.generos || []).join(', ')].filter(Boolean).join(' · ');
   $('#tj-meta').textContent = meta; $('#tj-meta').hidden = !meta;

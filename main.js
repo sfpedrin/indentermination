@@ -35,9 +35,22 @@ function atualizar() {
   if (conta && Array.isArray(conta.jogos)) {
     for (const g of conta.jogos) {
       const id = 'steam-' + g.appid;
-      if (ids.has(id) || !g.nome || IGNORAR.test(g.nome)) continue;
+      if (ids.has(id) || !g.nome || IGNORAR.test(g.nome) || /\bplaytest\b/i.test(g.nome)) continue;
       lista.push({ ...(antigos.get(id) || {}), id, nome: g.nome, loja: 'Steam', pasta: '', steamAppId: String(g.appid), naoInstalado: true,
         lancar: { tipo: 'url', alvo: 'steam://install/' + g.appid }, segundosSteam: g.min * 60, ultimaSteam: (g.ultima || 0) * 1000 });
+    }
+  }
+  // Biblioteca da Família Steam: jogos que alguém da família compartilha com o Pedro.
+  const fam = conta && Array.isArray(conta.familia) ? conta.familia : [];
+  if (fam.length) {
+    const daConta = new Set((conta.jogos || []).map(g => String(g.appid)));
+    for (const g of fam) {
+      const id = 'steam-' + g.appid;
+      if (daConta.has(String(g.appid)) || !g.nome || IGNORAR.test(g.nome) || /\bplaytest\b/i.test(g.nome)) continue;
+      const ja = lista.find(j => j.id === id);
+      if (ja) { ja.familia = true; ja.dono = g.dono || ''; continue; } // instalado, veio da família
+      lista.push({ ...(antigos.get(id) || {}), id, nome: g.nome, loja: 'Steam', pasta: '', steamAppId: String(g.appid), naoInstalado: true,
+        familia: true, dono: g.dono || '', lancar: { tipo: 'url', alvo: 'steam://install/' + g.appid } });
     }
   }
   // Jogos da conta Xbox (histórico de jogos da conta, inclui Game Pass).
@@ -224,22 +237,35 @@ async function buscarCapas() {
   if (buscando) return;
   buscando = true;
   try {
-    for (const j of [...dados.jogos]) {
-      if (j.manual && !j.icone && j.lancar && j.lancar.alvo && fs.existsSync(j.lancar.alvo)) { await iconeDoPrograma(j); salvar(); avisar(); }
+    // Capas que já estão no PC (de antes de sair e entrar na conta, por exemplo) voltam na hora, sem baixar de novo.
+    let voltou = false;
+    for (const j of dados.jogos) {
       if (j.capaPropria) continue;
-      const precisa = !j.capa || !j.hero || ((j.steamAppId || j.steamRef) && !j.descricao);
-      if (!precisa) continue;
-      if (j.capaTentada && Date.now() - j.capaTentada < 7 * 86400000) continue;
-      const chave = dados.config.sgdbKey;
-      if (j.manual && !j.steamAppId && !j.steamRef && !j.steamRefTentado) { j.steamRefTentado = true; const sid = await steamPorNome(j.nome); if (sid) j.steamRef = sid; }
-      const ref = j.steamAppId || j.steamRef;
-      if (!ref && !chave) { if (j.manual) { j.capaTentada = Date.now(); salvar(); } continue; } // sem chave, as outras lojas esperam
-      if (ref) await capaSteam(j, ref);
-      if (chave && (!j.capa || !j.hero)) await capaGrid(j, chave);
-      j.capaTentada = Date.now();
-      salvar(); avisar();
+      const fc = path.join(pastaCapas(), `${j.id}.jpg`), fh = path.join(pastaCapas(), `${j.id}-hero.jpg`);
+      if (!j.capa && fs.existsSync(fc) && (!j.steamAppId || vertical(fc))) { j.capa = fc; voltou = true; }
+      if (!j.hero && fs.existsSync(fh)) { j.hero = fh; voltou = true; }
     }
+    if (voltou) { salvar(); avisar(); }
+    // Busca o resto em 4 filas ao mesmo tempo (com muitos jogos novos, uma fila só demorava muito).
+    const fila = [...dados.jogos];
+    const uma = async () => { for (let j; (j = fila.shift());) await capaDe(j); };
+    await Promise.all([uma(), uma(), uma(), uma()]);
   } finally { buscando = false; }
+}
+async function capaDe(j) {
+  if (j.manual && !j.icone && j.lancar && j.lancar.alvo && fs.existsSync(j.lancar.alvo)) { await iconeDoPrograma(j); salvar(); avisar(); }
+  if (j.capaPropria) return;
+  const precisa = !j.capa || !j.hero || ((j.steamAppId || j.steamRef) && !j.descricao);
+  if (!precisa) return;
+  if (j.capaTentada && Date.now() - j.capaTentada < 7 * 86400000) return;
+  const chave = dados.config.sgdbKey;
+  if (j.manual && !j.steamAppId && !j.steamRef && !j.steamRefTentado) { j.steamRefTentado = true; const sid = await steamPorNome(j.nome); if (sid) j.steamRef = sid; }
+  const ref = j.steamAppId || j.steamRef;
+  if (!ref && !chave) { if (j.manual) { j.capaTentada = Date.now(); salvar(); } return; } // sem chave, as outras lojas esperam
+  if (ref) await capaSteam(j, ref);
+  if (chave && (!j.capa || !j.hero)) await capaGrid(j, chave);
+  j.capaTentada = Date.now();
+  salvar(); avisar();
 }
 
 ipcMain.handle('config:salvar', (_e, cfg) => {
@@ -820,7 +846,7 @@ ipcMain.handle('atualizacao:instalar', async () => {
 // ---- Contas conectadas ----
 async function consultarSteam(chave, id) {
   try {
-    const r = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(chave)}&steamid=${encodeURIComponent(id)}&include_appinfo=1&include_played_free_games=1&format=json`, { headers: UA });
+    const r = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(chave)}&steamid=${encodeURIComponent(id)}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&format=json`, { headers: UA });
     if (r.status === 401 || r.status === 403) return { erro: 'chave' };
     if (!r.ok) return { erro: 'rede' };
     const resp = (await r.json()).response || {};
@@ -852,6 +878,15 @@ function sessaoDe(loja) {
     // Alguns sites recusam login em "navegador desconhecido"; usamos a identificação normal do Chrome.
     s.setUserAgent(s.getUserAgent().replace(/\s(Electron|ludoteca|biblioteca-de-jogos)\/\S+/gi, ''));
     sessoesProntas.add(loja);
+    // A Steam marca o login como "só desta vez": some quando o PC ou o programa reinicia.
+    // Aqui ele ganha validade de 6 meses, para a Ludoteca continuar entrando sozinha.
+    if (loja === 'steam') s.cookies.on('changed', (_e, c, _causa, removido) => {
+      if (removido || c.expirationDate || !/steam(community|powered)\.com$/.test(c.domain)) return;
+      const host = c.domain.replace(/^\./, '');
+      s.cookies.set({ url: `https://${host}${c.path || '/'}`, name: c.name, value: c.value, path: c.path, secure: c.secure, httpOnly: c.httpOnly,
+        sameSite: c.sameSite, ...(c.hostOnly ? {} : { domain: c.domain }), expirationDate: Math.floor(Date.now() / 1000) + 180 * 86400 })
+        .then(() => s.cookies.flushStore()).catch(() => {});
+    });
   }
   return s;
 }
@@ -901,14 +936,62 @@ function lerPagina(loja, url, js, ms = 25000) {
 const lerJson = (loja, url) => lerPagina(loja, url, 'document.body ? document.body.innerText : ""').then(t => { try { return JSON.parse(t); } catch { return null; } });
 
 async function steamPeloLogin() {
-  const ck = (await sessaoDe('steam').cookies.get({ domain: 'steamcommunity.com', name: 'steamLoginSecure' }).catch(() => []))[0];
+  const ck = (await sessaoDe('steam').cookies.get({ name: 'steamLoginSecure' }).catch(() => []))[0];
   const id = ck ? decodeURIComponent(ck.value).split('||')[0].split('|')[0] : '';
   if (!/^\d{17}$/.test(id)) return { erro: 'sair' };
+  // Lista oficial da Steam, lida com o próprio login (não precisa de chave).
+  const tok = await tokenSteam();
+  if (tok) {
+    const r = await json(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?access_token=${encodeURIComponent(tok)}&steamid=${id}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&language=brazilian`);
+    const g = r && r.response && r.response.games;
+    if (Array.isArray(g)) {
+      const p = await json(`https://api.steampowered.com/ISteamUserOAuth/GetUserSummaries/v1/?access_token=${encodeURIComponent(tok)}&steamids=${id}`).catch(() => null);
+      const nome = p && p.players && p.players[0] && p.players[0].personaname || '';
+      return { id, nome, jogos: g.map(x => ({ appid: x.appid, nome: x.name, min: x.playtime_forever || 0, ultima: x.rtime_last_played || 0 })) };
+    }
+  }
+  // jeito antigo: a página de jogos do perfil
   const txt = await lerPagina('steam', `https://steamcommunity.com/profiles/${id}/games/?tab=all`,
     `(() => { const t = document.querySelector('[data-profile-gameslist]'); return t ? t.getAttribute('data-profile-gameslist') : null; })()`);
   let d = null; try { d = JSON.parse(txt); } catch {}
   if (!d || !Array.isArray(d.rgGames)) return { erro: 'ler', id };
   return { id, nome: d.strProfileName || '', jogos: d.rgGames.map(g => ({ appid: g.appid, nome: g.name, min: g.playtime_forever || 0, ultima: g.rtime_last_played || 0 })) };
+}
+// Família Steam: a loja da Steam dá uma chave curta da web para quem está logado; com ela dá para
+// consultar a biblioteca compartilhada da família.
+async function tokenSteam() {
+  const t = await lerPagina('steam', 'https://store.steampowered.com/pointssummary/ajaxgetasyncconfig', 'document.body ? document.body.innerText : ""');
+  try { const k = JSON.parse(t).data.webapi_token; if (k) return k; } catch {}
+  const ck = (await sessaoDe('steam').cookies.get({ name: 'steamLoginSecure' }).catch(() => []))[0];
+  const v = ck ? decodeURIComponent(ck.value) : '';
+  return v.includes('||') ? v.split('||')[1] : null;
+}
+async function familiaSteam(id, chave) {
+  const tok = await tokenSteam();
+  if (!tok) return null;
+  const api = 'https://api.steampowered.com/IFamilyGroupsService/';
+  const g = await json(`${api}GetFamilyGroupForUser/v1/?access_token=${encodeURIComponent(tok)}&steamid=${id}`);
+  const gid = g && g.response && g.response.family_groupid;
+  if (!gid) return g && g.response ? [] : null; // sem família = lista vazia; erro = não mexe
+  const a = await json(`${api}GetSharedLibraryApps/v1/?access_token=${encodeURIComponent(tok)}&family_groupid=${gid}&include_own=false&include_excluded=false&include_free=false&steamid=${id}&language=brazilian`);
+  const apps = (a && a.response && a.response.apps) || null;
+  if (!apps) return null;
+  // apelido de quem compartilha (só o apelido público da Steam)
+  const donos = [...new Set(apps.flatMap(x => x.owner_steamids || []).map(String))].filter(x => x !== String(id));
+  const nomes = {};
+  if (chave && donos.length) {
+    const r = await json(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${encodeURIComponent(chave)}&steamids=${donos.slice(0, 100).join(',')}`);
+    for (const p of (r && r.response && r.response.players) || []) nomes[p.steamid] = p.personaname;
+  }
+  for (const d of donos.slice(0, 12)) if (!nomes[d]) {
+    try {
+      const t = await (await fetch(`https://steamcommunity.com/profiles/${d}/?xml=1`, { headers: UA })).text();
+      const m = t.match(/<steamID><!\[CDATA\[([\s\S]*?)\]\]><\/steamID>/);
+      if (m && m[1].trim()) nomes[d] = m[1].trim().slice(0, 40);
+    } catch {}
+  }
+  return apps.filter(x => !(x.owner_steamids || []).map(String).includes(String(id)) && !x.exclude_reason && x.name)
+    .map(x => ({ appid: x.appid, nome: String(x.name).replace(/[®™]/g, '').trim(), tipo: x.app_type, dono: (x.owner_steamids || []).map(o => nomes[o]).filter(Boolean).join(', ') }));
 }
 async function tokenXbox(renovar) {
   const ses = sessaoDe('xbox');
@@ -1043,9 +1126,17 @@ async function sincronizarConta(loja) {
   if (loja === 'steam') {
     let r = await steamPeloLogin();
     const antiga = contas.steam;
-    if (r.erro && antiga && antiga.chave) { const k = await consultarSteam(antiga.chave, antiga.id); r = k.erro ? r : { id: antiga.id, nome: antiga.nome, jogos: k.jogos }; }
+    const chave = antiga && antiga.chave;
+    if (r.erro && chave) { const k = await consultarSteam(chave, antiga.id); r = k.erro ? r : { id: antiga.id, nome: antiga.nome, jogos: k.jogos }; }
+    else if (!r.erro && chave) {
+      // a página do perfil esconde alguns gratuitos; a lista oficial pela chave completa o que faltar
+      const k = await consultarSteam(chave, r.id);
+      if (!k.erro) { const tem = new Set(r.jogos.map(g => g.appid)); r.jogos.push(...k.jogos.filter(g => !tem.has(g.appid))); }
+    }
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
+    const familia = await familiaSteam(r.id, chave).catch(() => null);
     contas.steam = { ...(antiga || {}), id: r.id, nome: r.nome || (antiga && antiga.nome) || '', jogos: r.jogos, quando: Date.now(), conectado: true };
+    if (familia) contas.steam.familia = familia;
   } else if (loja === 'xbox') {
     const r = await xboxPeloLogin();
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
