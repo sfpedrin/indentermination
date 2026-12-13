@@ -1243,3 +1243,71 @@ document.addEventListener('mousemove', e => botoes(noCanto(e.clientX, e.clientY)
 document.documentElement.addEventListener('mouseleave', e => { if (!noCanto(e.clientX, e.clientY)) botoes(false); });
 window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) botoes(false); }, 400));
 pintarBotoes(0);
+
+// ---------- Sons da interface ----------
+// Tons de vidro feitos na hora (Web Audio): nenhum arquivo de som, nada baixado.
+const Sons = (() => {
+  let ctx = null, saida = null, ultimoPasso = 0, ultimoAlvo = null;
+  const ligado = () => localStorage.getItem('sons') !== '0';
+  const volume = () => Math.min(1, Math.max(0.05, (parseInt(localStorage.getItem('volumeSons') || '60', 10) || 60) / 100));
+  function pronto() {
+    if (!ctx) {
+      ctx = new AudioContext();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
+      saida = ctx.createGain(); saida.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    saida.gain.value = volume();
+    return ctx;
+  }
+  // uma nota curta com ataque rápido e queda suave; "brilho" soma um harmônico agudo de vidro
+  function nota(freq, ini, dur, ganho, { tipo = 'sine', ate = null, brilho = 0 } = {}) {
+    const c = pronto(), t = c.currentTime + ini;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = tipo; o.frequency.setValueAtTime(freq, t);
+    if (ate) o.frequency.exponentialRampToValueAtTime(ate, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(ganho, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(saida); o.start(t); o.stop(t + dur + 0.02);
+    if (brilho) nota(freq * 2.76, ini, dur * 0.6, ganho * brilho, { ate: ate ? ate * 2.76 : null });
+  }
+  const tocar = {
+    passar: () => nota(2350, 0, 0.045, 0.05, { ate: 2550 }),
+    clicar: () => { nota(990, 0, 0.11, 0.16, { ate: 820, brilho: 0.35 }); nota(1480, 0.012, 0.08, 0.06); },
+    marcar: () => { nota(1320, 0, 0.06, 0.1); nota(1760, 0.045, 0.08, 0.09); },
+    voltar: () => { nota(1180, 0, 0.09, 0.12, { brilho: 0.25 }); nota(880, 0.06, 0.12, 0.1); },
+    jogar: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => nota(f, i * 0.055, 0.7 - i * 0.08, 0.11, { tipo: 'triangle', brilho: 0.4 }))
+  };
+  function som(tipo) { if (!ligado() || !document.hasFocus() || !tocar[tipo]) return; try { tocar[tipo](); } catch {} }
+  const ALVOS = 'button:not(:disabled), .jogo, [role="tab"], summary, select, input[type="checkbox"], input[type="range"], a[href], .ico-btn';
+  document.addEventListener('pointerover', e => {
+    const a = e.target.closest && e.target.closest(ALVOS);
+    if (!a || a === ultimoAlvo) return;
+    ultimoAlvo = a;
+    const agora = performance.now();
+    if (agora - ultimoPasso < 45) return;
+    ultimoPasso = agora; som('passar');
+  }, true);
+  document.addEventListener('pointerout', e => { if (ultimoAlvo && !ultimoAlvo.contains(e.relatedTarget)) ultimoAlvo = null; }, true);
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest(ALVOS);
+    if (!a || a.id === 'cfg-som-teste') return;
+    if (/^(d-jogar|tj-jogar)$/.test(a.id)) som('jogar');
+    else if (/voltar|fechar/.test(a.id) || a.dataset.ico === 'fechar' || a.dataset.ico === 'voltar') som('voltar');
+    else if (a.matches('input[type="checkbox"], [role="tab"]')) som('marcar');
+    else som('clicar');
+  }, true);
+  // navegação pelo controle ou teclado também faz o "tic" ao mudar de item
+  document.addEventListener('focusin', e => {
+    if (!document.body.classList.contains('modo-controle')) return;
+    const a = e.target.closest && e.target.closest(ALVOS);
+    if (a) som('passar');
+  });
+  return { som, ligado, volume };
+})();
+$('#cfg-sons').checked = Sons.ligado();
+$('#cfg-volume').value = Math.round(Sons.volume() * 100);
+$('#cfg-sons').addEventListener('change', e => { localStorage.setItem('sons', e.target.checked ? '1' : '0'); if (e.target.checked) Sons.som('marcar'); });
+$('#cfg-volume').addEventListener('change', e => { localStorage.setItem('volumeSons', e.target.value); Sons.som('clicar'); });
+$('#cfg-som-teste').addEventListener('click', () => { const s = Sons.ligado(); localStorage.setItem('sons', '1'); Sons.som('jogar'); if (!s) localStorage.setItem('sons', '0'); });
