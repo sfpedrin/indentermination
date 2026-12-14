@@ -680,3 +680,6 @@ body.com-arte #arte-fundo::after{background:linear-gradient(90deg,rgba(4,5,9,.55
 .cfg-volume{align-items:center;gap:12px;margin:2px 0 8px 28px}
 .cfg-volume input{max-width:220px}
 .cfg-volume .sem{margin:0}
+/* Desinstalar: a lixeira esquenta para vermelho só quando o mouse chega nela */
+#tj-hero .ico-btn.perigo:hover,#tj-hero .ico-btn.perigo:focus-visible{color:#ffb4b4;background:rgba(229,72,77,.2);border-color:rgba(255,120,120,.6);box-shadow:0 12px 24px -12px rgba(229,72,77,.85)}
+#tj-hero .ico-btn.perigo:hover .ico{transform:scale(1.08) rotate(-8deg)}

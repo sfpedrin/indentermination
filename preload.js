@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   desconectarSteam: () => ipcRenderer.invoke('contas:steam-desconectar'),
   abrirPaginaChave: () => ipcRenderer.invoke('contas:abrir-chave'),
   abrirPasta: id => ipcRenderer.invoke('jogo:pasta', id),
+  desinstalar: id => ipcRenderer.invoke('jogo:desinstalar', id),
   adicionar: () => ipcRenderer.invoke('jogo:adicionar'),
   salvarColecoes: c => ipcRenderer.invoke('colecoes:salvar', c),
   salvarConfig: c => ipcRenderer.invoke('config:salvar', c),

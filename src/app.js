@@ -122,6 +122,7 @@ const SVG = {
   pasta: ICONES.col, estrela: ICONES.fav, biblioteca: ICONES.todos,
   loja: '<path d="M5 8h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  lixeira: '<path d="M4.5 7h15"/><path d="M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="m6.5 7 .9 11.3a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9L17.5 7"/><path d="M10.3 11v5.4M13.7 11v5.4"/>',
   recarregar: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
   paleta: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.5-.9-2.5 0-1 .8-1.8 1.8-1.8h2.1a3.7 3.7 0 0 0 3.7-3.7C20.5 6.9 16.7 3.5 12 3.5Z"/><circle cx="7.8" cy="11.2" r="1"/><circle cx="10.6" cy="7.6" r="1"/><circle cx="15.1" cy="7.9" r="1"/>',
   engrenagem: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
@@ -303,6 +304,7 @@ function desenharJogo() {
   iconeEm($('#tj-jogar'), j.naoInstalado ? 'baixar' : j.lancar && j.lancar.tipo === 'pasta' ? 'pasta' : 'play', j.naoInstalado ? 'Instalar na ' + j.loja : j.lancar && j.lancar.tipo === 'pasta' ? 'Abrir pasta do jogo' : 'Jogar');
   mostrarArte([j.hero, j.capa]);
   $('#tj-pasta').hidden = !j.pasta;
+  $('#tj-desinstalar').hidden = !!j.naoInstalado || !(j.pasta || j.loja === 'Xbox');
   $('#tj-loja-btn').hidden = !temLoja(j);
   const fav = $('#tj-fav'), tf = j.favorito ? 'Tirar dos favoritos' : 'Favoritar';
   fav.classList.toggle('on', !!j.favorito); fav.dataset.dica = tf; fav.setAttribute('aria-label', tf); fav.setAttribute('aria-pressed', j.favorito ? 'true' : 'false');
@@ -417,6 +419,12 @@ document.addEventListener('click', async e => {
     else if (e.target.closest('#tj-fundo-btn')) { dados = await window.api.fundoProprio(j.id); desenharTudo(); }
     else if (e.target.closest('#tj-buscar-capa')) abrirBuscaCapa(j);
     else if (e.target.closest('#tj-pasta')) window.api.abrirPasta(j.id);
+    else if (e.target.closest('#tj-desinstalar')) {
+      if (!confirm(`Desinstalar "${j.nome}" deste PC?\n\nA Ludoteca vai abrir o desinstalador da loja ou do jogo, e você confirma por lá. O jogo continua na biblioteca se for da sua conta.`)) return;
+      const r = await window.api.desinstalar(j.id);
+      const a = $('#aviso'); a.textContent = (r && r.msg) || 'Não consegui abrir o desinstalador.'; a.hidden = false;
+      clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 9000);
+    }
     else if (e.target.closest('#tj-loja-btn')) window.api.abrirLoja(j.id);
     else if (e.target.closest('#tj-fav')) return salvarJogo(j.id, { favorito: !j.favorito });
     else if (e.target.closest('#tj-remover')) { if (confirm(`Remover "${j.nome}" da biblioteca? O programa em si não é apagado do PC.`)) { dados = await window.api.removerJogo(j.id); fecharJogo(); desenharTudo(); } return; }

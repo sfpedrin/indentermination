@@ -619,6 +619,76 @@ function urlLoja(j) {
   if (j.loja === 'Epic') return `https://store.epicgames.com/pt-BR/browse?q=${encodeURIComponent(j.nome)}&sortBy=relevancy`;
   return null;
 }
+// ---- Desinstalar: quem apaga é sempre a loja ou o desinstalador do próprio jogo (com a confirmação dele) ----
+const semBarra = p => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
+// Procura o desinstalador que o jogo registrou no Windows (a mesma lista de "Aplicativos instalados").
+function desinstaladorDoWindows(j) {
+  return new Promise(res => {
+    const cmd = "$k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*';" +
+      "@(Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.UninstallString } | ForEach-Object { [pscustomobject]@{ n = $_.DisplayName; p = $_.InstallLocation; u = $_.UninstallString } }) | ConvertTo-Json -Compress";
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, maxBuffer: 8 << 20 }, (e, out) => {
+      let lista = [];
+      try { lista = [].concat(JSON.parse(out || '[]') || []); } catch {}
+      // nunca usar o desinstalador de outra loja (ex.: um mod manual dentro da pasta de um jogo da Steam apagaria o jogo todo)
+      lista = lista.filter(x => !/steam:\/\/|steam\.exe|EpicGamesLauncher|uplay|EADesktop|GalaxyClient/i.test(x.u || ''));
+      const pasta = semBarra(j.pasta), nome = chaveNome(j.nome);
+      const achado = lista.find(x => pasta && x.p && semBarra(x.p) === pasta)
+        || lista.find(x => pasta && x.p && semBarra(x.p).length > 3 && pasta.startsWith(semBarra(x.p) + '\\'))
+        || lista.find(x => nome && x.n && chaveNome(x.n) === nome)
+        || lista.find(x => pasta && /unins\d*\.exe/i.test(x.u || '') && String(x.u).toLowerCase().includes(pasta + '\\'));
+      res(achado ? achado.u : null);
+    });
+  });
+}
+// Separa "C:\caminho\programa.exe" /args em programa e argumentos.
+function partesComando(s) {
+  s = String(s || '').trim();
+  const m = s.match(/^"([^"]+)"\s*(.*)$/) || s.match(/^(.+?\.exe)\s*(.*)$/i);
+  return m ? { alvo: m[1], args: m[2] } : { alvo: s, args: '' };
+}
+// Depois de abrir o desinstalador, confere de tempos em tempos; quando o jogo sai do PC, a lista se atualiza sozinha.
+function vigiarDesinstalacao(j) {
+  const ainda = () => (j.pasta && fs.existsSync(j.pasta)) && (j.loja === 'Xbox' || j.manual || escanearTudo().some(x => x.id === j.id));
+  let vezes = 0;
+  const t = setInterval(() => {
+    if (++vezes > 120) return clearInterval(t); // desiste depois de 30 minutos
+    if (ainda()) return;
+    clearInterval(t); atualizar(); avisar();
+  }, 15000);
+}
+ipcMain.handle('jogo:desinstalar', async (_e, id) => {
+  const j = achar(id);
+  if (!j || j.naoInstalado) return { ok: false };
+  const app_ = 'ms-settings:appsfeatures';
+  if (j.loja === 'Steam' && j.steamAppId) {
+    await shell.openExternal('steam://uninstall/' + j.steamAppId).catch(() => {});
+    vigiarDesinstalacao(j);
+    return { ok: true, msg: 'A Steam vai pedir para confirmar a desinstalação.' };
+  }
+  if (j.loja === 'Xbox') {
+    await shell.openExternal(app_).catch(() => {});
+    return { ok: true, msg: `Abri "Aplicativos instalados" do Windows. Procure ${j.nome}, clique nos três pontinhos e em Desinstalar.` };
+  }
+  if (j.loja === 'Epic') {
+    await shell.openExternal('com.epicgames.launcher://store/library').catch(() => {});
+    vigiarDesinstalacao(j);
+    return { ok: true, msg: `A Epic não deixa outro programa desinstalar. Abri a biblioteca da Epic: clique nos três pontinhos de ${j.nome} e em Desinstalar.` };
+  }
+  let u = await desinstaladorDoWindows(j);
+  if (!u && j.pasta) { // jogos da GOG e outros instaladores comuns deixam o desinstalador na pasta
+    const f = ['unins000.exe', 'uninstall.exe', 'Uninstall.exe'].map(n => path.join(j.pasta, n)).find(f => fs.existsSync(f));
+    if (f) u = `"${f}"`;
+  }
+  if (!u) {
+    await shell.openExternal(app_).catch(() => {});
+    return { ok: true, msg: `Não achei o desinstalador de ${j.nome}. Abri "Aplicativos instalados" do Windows para você desinstalar por lá.` };
+  }
+  const p = partesComando(u);
+  const ok = await abrirPrograma({ alvo: /^msiexec(\.exe)?$/i.test(p.alvo) ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe') : p.alvo, args: p.args });
+  if (!ok) return { ok: false };
+  vigiarDesinstalacao(j);
+  return { ok: true, msg: 'O desinstalador do jogo foi aberto. Confirme nele.' };
+});
 ipcMain.handle('jogo:loja', async (_e, id) => {
   const j = achar(id), u = j && urlLoja(j);
   if (u) await shell.openExternal(u); else avisarUsuario('Ainda não sei o endereço da loja deste jogo.');
