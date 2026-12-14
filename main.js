@@ -97,6 +97,28 @@ function atualizar() {
       descricao: antigo.descricao || e.descricao, desenvolvedora: antigo.desenvolvedora || e.desenvolvedora,
       lancar: { tipo: 'url', alvo: `com.epicgames.launcher://apps/${e.ns}%3A${e.id.slice(5)}%3A${e.app}?action=launch&silent=true` } });
   }
+  // Amazon, EA e Ubisoft: jogos da conta. Os instalados (achados nas pastas) ganham capa e texto; o resto entra como não instalado.
+  const CONTAS_EXTRA = { amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
+  for (const [k, loja] of Object.entries(CONTAS_EXTRA)) {
+    const cc = dados.config.contas && dados.config.contas[k];
+    if (!cc || !Array.isArray(cc.jogos)) continue;
+    for (const e of cc.jogos) {
+      if (!e.nome || IGNORAR.test(e.nome)) continue;
+      const chave = chaveNome(e.nome);
+      const ja = lista.find(j => j.id === e.id) || lista.find(j => j.loja === loja && chaveNome(j.nome) === chave);
+      if (ja) {
+        if (!ja.capa && !ja.capaPropria && e.capa) ja.capa = e.capa;
+        if (!ja.hero && e.hero) ja.hero = e.hero;
+        if (!ja.descricao && e.descricao) ja.descricao = e.descricao;
+        continue;
+      }
+      const antigo = antigos.get(e.id) || {};
+      lista.push({ ...antigo, id: e.id, nome: e.nome, loja, pasta: '', naoInstalado: true,
+        capa: antigo.capaPropria ? antigo.capa : (antigo.capa || e.capa), hero: antigo.hero || e.hero,
+        descricao: antigo.descricao || e.descricao || '', desenvolvedora: antigo.desenvolvedora || e.desenvolvedora || '',
+        capaLarga: e.larga || '', lancar: { tipo: 'url', alvo: e.lancar || LOJAS[k].launcher } });
+    }
+  }
   const steam = tempoSteam();
   for (const j of lista) {
     const r = j.steamAppId && steam.get(j.steamAppId);
@@ -220,7 +242,11 @@ async function steamPorNome(nome) {
   const r = await json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(String(nome).slice(0, 80))}&cc=br&l=portuguese`);
   const alvo = chaveNome(nome);
   const it = ((r && r.items) || []).find(x => x.type === 'app' && alvo && chaveNome(x.name) === alvo);
-  return it ? it.id : null;
+  if (it) return it.id;
+  // a busca da loja às vezes recusa pedidos; a da comunidade da Steam serve de reserva
+  const c = await json(`https://steamcommunity.com/actions/SearchApps/${encodeURIComponent(String(nome).slice(0, 80))}`);
+  const ic = (Array.isArray(c) ? c : []).find(x => alvo && chaveNome(x.name) === alvo);
+  return ic ? Number(ic.appid) : null;
 }
 async function iconeDoPrograma(j) {
   try {
@@ -259,11 +285,16 @@ async function capaDe(j) {
   if (!precisa) return;
   if (j.capaTentada && Date.now() - j.capaTentada < 7 * 86400000) return;
   const chave = dados.config.sgdbKey;
-  if (j.manual && !j.steamAppId && !j.steamRef && !j.steamRefTentado) { j.steamRefTentado = true; const sid = await steamPorNome(j.nome); if (sid) j.steamRef = sid; }
+  if ((j.manual || (!j.capa && /^(Amazon|EA|Ubisoft)$/.test(j.loja))) && !j.steamAppId && !j.steamRef && !j.steamRefTentado) { j.steamRefTentado = true; const sid = await steamPorNome(j.nome); if (sid) j.steamRef = sid; }
   const ref = j.steamAppId || j.steamRef;
-  if (!ref && !chave) { if (j.manual) { j.capaTentada = Date.now(); salvar(); } return; } // sem chave, as outras lojas esperam
+  if (!ref && !chave) {
+    if (j.capaLarga && !j.capa) { j.capa = j.capaLarga; j.capaTentada = Date.now(); salvar(); avisar(); }
+    else if (j.manual) { j.capaTentada = Date.now(); salvar(); }
+    return; // sem chave, as outras lojas esperam
+  }
   if (ref) await capaSteam(j, ref);
   if (chave && (!j.capa || !j.hero)) await capaGrid(j, chave);
+  if (!j.capa && j.capaLarga) j.capa = j.capaLarga; // sem capa em pé, usa a imagem deitada da própria loja
   j.capaTentada = Date.now();
   salvar(); avisar();
 }
@@ -867,7 +898,7 @@ const LOJAS = {
   gog: { nome: 'GOG', login: 'https://www.gog.com/en/account', dominio: 'gog.com', cookie: 'gog-al', biblioteca: 'https://www.gog.com/pt/account', launcher: 'goggalaxy://openGalaxyClient', lista: true },
   epic: { nome: 'Epic Games', login: 'https://www.epicgames.com/id/login?redirectUrl=' + encodeURIComponent(EPIC_CODIGO), dominio: 'epicgames.com', cookie: 'EPIC_SSO', biblioteca: 'https://www.epicgames.com/account/transactions', launcher: 'com.epicgames.launcher://store', lista: true },
   xbox: { nome: 'Xbox', login: 'https://www.xbox.com/pt-BR/auth/msa?action=logIn', dominio: 'live.com', cookie: ['MSPAuth', 'MSPProf'], biblioteca: 'https://www.xbox.com/pt-BR/play', launcher: 'xbox://', lista: true },
-  amazon: { nome: 'Amazon Games', login: 'https://luna.amazon.com/claims/home', dominio: 'amazon.com', cookie: 'at-main', biblioteca: 'https://luna.amazon.com/claims/home', launcher: 'amazon-games://' },
+  amazon: { nome: 'Amazon Games', login: '', dominio: 'amazon.com', cookie: 'at-main', biblioteca: 'https://gaming.amazon.com/home', launcher: 'amazon-games://', lista: true },
   ea: { nome: 'EA App', login: 'https://www.ea.com/login', dominio: 'ea.com', biblioteca: 'https://myaccount.ea.com/', launcher: 'origin2://' },
   ubisoft: { nome: 'Ubisoft Connect', login: 'https://account.ubisoft.com/pt-BR/login', dominio: 'ubisoft.com', biblioteca: 'https://account.ubisoft.com/', launcher: 'uplay://' }
 };
@@ -914,8 +945,14 @@ function janelaLoja(loja, url, entrar) {
         if (cod) { epicCodigoNovo = cod; pronto(); }
         return;
       }
+      if (loja === 'amazon') { if (amazonCodigo) pronto(); return; }
       if (await logado(loja)) pronto();
     }, 1200) : null;
+    // A Amazon devolve o código no endereço para onde manda a janela depois do login.
+    if (entrar && loja === 'amazon') {
+      const ver = (_e, u) => { const c = codigoNaUrl(u); if (c) { amazonCodigo = c; pronto(); } };
+      w.webContents.on('will-redirect', ver); w.webContents.on('will-navigate', ver); w.webContents.on('did-navigate', ver);
+    }
     w.on('closed', async () => { if (vigia) clearInterval(vigia); res(ok || (entrar && await logado(loja, true))); });
     w.loadURL(url).catch(() => {});
   });
@@ -1116,6 +1153,89 @@ async function epicPeloLogin() {
   return { nome: tk.displayName || '', cofre: trancar(tk.refresh_token), jogos };
 }
 
+// ---- Amazon Games: mesmo login do app Amazon Games (é o caminho que o Nile/Heroic usa) ----
+// O login acontece na página da Amazon; ela devolve um código que vira uma chave guardada só neste PC.
+const AMZ_TIPO = 'A2UMVHOX7UP4V7';
+let amazonPedido = null, amazonCodigo = null;
+const b64url = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function loginAmazon() {
+  const serie = crypto.randomUUID().replace(/-/g, '').toUpperCase();
+  const verificador = b64url(crypto.randomBytes(32));
+  const cliente = Buffer.from(serie + '#' + AMZ_TIPO).toString('hex');
+  amazonPedido = { serie, verificador, cliente }; amazonCodigo = null;
+  const oid = 'http://specs.openid.net/auth/2.0';
+  return 'https://www.amazon.com/ap/signin?' + new URLSearchParams({
+    'openid.ns': oid, 'openid.claimed_id': oid + '/identifier_select', 'openid.identity': oid + '/identifier_select',
+    'openid.mode': 'checkid_setup', 'openid.oa2.scope': 'device_auth_access', 'openid.ns.oa2': 'http://www.amazon.com/ap/ext/oauth/2',
+    'openid.oa2.response_type': 'code', 'openid.oa2.code_challenge_method': 'S256', 'openid.oa2.client_id': 'device:' + cliente,
+    language: 'pt_BR', marketPlaceId: 'ATVPDKIKX0DER', 'openid.return_to': 'https://www.amazon.com', 'openid.pape.max_auth_age': '0',
+    'openid.assoc_handle': 'amzn_sonic_games_launcher', pageId: 'amzn_sonic_games_launcher',
+    'openid.oa2.code_challenge': b64url(crypto.createHash('sha256').update(verificador).digest())
+  });
+}
+const codigoNaUrl = u => { try { return new URL(u).searchParams.get('openid.oa2.authorization_code'); } catch { return null; } };
+async function postJson(url, corpo, headers = {}) {
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(corpo) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+async function amazonPeloLogin() {
+  const c = dados.config.contas && dados.config.contas.amazon;
+  const ua = { 'User-Agent': 'AGSLauncher/1.0.0' };
+  let acesso = '', renova = '', serie = c && c.serie, nome = (c && c.nome) || '';
+  if (amazonCodigo && amazonPedido) {
+    const r = await postJson('https://api.amazon.com/auth/register', {
+      auth_data: { authorization_code: amazonCodigo, client_domain: 'DeviceLegacy', client_id: amazonPedido.cliente, code_algorithm: 'SHA-256',
+        code_verifier: amazonPedido.verificador, use_global_authentication: false },
+      registration_data: { app_name: 'AGSLauncher for Windows', app_version: '1.0.0', device_model: 'Windows', device_name: null,
+        device_serial: amazonPedido.serie, device_type: AMZ_TIPO, domain: 'Device', os_version: '10.0.19044.0' },
+      requested_extensions: ['customer_info', 'device_info'], requested_token_type: ['bearer', 'mac_dms'], user_context_map: {}
+    }, ua);
+    const ok = r && r.response && r.response.success;
+    if (ok && ok.tokens && ok.tokens.bearer) {
+      acesso = ok.tokens.bearer.access_token; renova = ok.tokens.bearer.refresh_token; serie = amazonPedido.serie;
+      const ci = ok.extensions && ok.extensions.customer_info;
+      nome = (ci && (ci.given_name || ci.name)) || nome;
+    }
+    amazonCodigo = null; amazonPedido = null;
+  }
+  if (!acesso && c && c.cofre) {
+    renova = destrancar(c.cofre);
+    const r = renova && await postJson('https://api.amazon.com/auth/token', { source_token: renova, source_token_type: 'refresh_token',
+      requested_token_type: 'access_token', app_name: 'AGSLauncher for Windows', app_version: '1.0.0' }, ua);
+    acesso = (r && r.access_token) || '';
+  }
+  if (!acesso || !serie) return { erro: 'sair' };
+  const itens = [];
+  let prox = null;
+  for (let i = 0; i < 40; i++) {
+    const r = await postJson('https://gaming.amazon.com/api/distribution/entitlements', {
+      Operation: 'GetEntitlements', clientId: 'Sonic', syncPoint: null, nextToken: prox, maxResults: 50, productIdFilter: null,
+      keyId: 'd5dc8b8b-86c8-4fc4-ae93-18c0def5314d', hardwareHash: crypto.createHash('sha256').update(serie).digest('hex').toUpperCase()
+    }, { 'X-Amz-Target': 'com.amazon.animusdistributionservice.entitlement.AnimusEntitlementsService.GetEntitlements',
+      'x-amzn-token': acesso, 'User-Agent': 'com.amazon.agslauncher.win/3.0.9202.1', 'Content-Encoding': 'amz-1.0' });
+    if (!r || !Array.isArray(r.entitlements)) { if (!i) return { erro: 'rede' }; break; }
+    itens.push(...r.entitlements);
+    prox = r.nextToken;
+    if (!prox) break;
+  }
+  const jogos = [], vistos = new Set();
+  for (const e of itens) {
+    const p = e.product || {};
+    const nome = String(p.title || '').replace(/[®™]/g, '').trim();
+    if (!nome || !p.id || vistos.has(nome.toLowerCase()) || IGNORAR.test(nome) || /\b(demo|playtest|beta)\b/i.test(nome)) continue;
+    if (p.productLine && !/(:Game|FuelGame)$/i.test(p.productLine)) continue; // só jogos, sem itens de jogo
+    vistos.add(nome.toLowerCase());
+    const d = (p.productDetail && p.productDetail.details) || {};
+    jogos.push({ id: 'amazon-' + p.id, nome, lancar: 'amazon-games://play/' + p.id, capa: '', larga: d.pgCrownImageUrl || '', hero: d.backgroundUrl1 || d.backgroundUrl2 || '',
+      desenvolvedora: d.developer || '', descricao: String(d.shortDescription || p.description || '').slice(0, 600) });
+  }
+  return { nome, cofre: trancar(renova), serie, jogos };
+}
+
+// Lojas cuja lista vem de uma função própria (cada uma devolve { nome, jogos, ... } ou { erro }).
+const LER_CONTA = { amazon: () => amazonPeloLogin() };
 const MOTIVOS = {
   sair: 'A sessão não está ativa. Toque em Entrar e faça o login de novo.',
   ler: 'Entrei na conta, mas não consegui ler a lista de jogos. No perfil da Steam, deixe "Detalhes do jogo" visível e tente de novo.',
@@ -1149,6 +1269,14 @@ async function sincronizarConta(loja) {
     const r = await gogPeloLogin();
     if (r.erro) return { ok: false, motivo: MOTIVOS[r.erro] };
     contas.gog = { nome: r.nome, jogos: r.jogos, quando: Date.now(), conectado: true };
+  } else if (LER_CONTA[loja]) {
+    const r = await LER_CONTA[loja]();
+    if (r.erro) {
+      // sem login válido a conta deixa de aparecer como conectada, para o Pedro saber que precisa entrar de novo
+      if (r.erro === 'sair' && contas[loja] && !(contas[loja].jogos || []).length) { contas[loja].conectado = false; salvar(); }
+      return { ok: false, motivo: MOTIVOS[r.erro] };
+    }
+    contas[loja] = { ...r, quando: Date.now(), conectado: true };
   } else {
     if (!(await logado(loja, true))) return { ok: false, motivo: MOTIVOS.sair };
     contas[loja] = { ...(contas[loja] || {}), conectado: true, quando: Date.now() };
@@ -1170,7 +1298,7 @@ ipcMain.handle('contas:ler', () => {
 });
 ipcMain.handle('contas:entrar', async (_e, loja) => {
   if (!LOJAS[loja]) return { ok: false };
-  const ok = await janelaLoja(loja, LOJAS[loja].login, true);
+  const ok = await janelaLoja(loja, loja === 'amazon' ? loginAmazon() : LOJAS[loja].login, true);
   if (!ok) return { ok: false, motivo: 'O login não foi concluído. Se você entrou e a janela não fechou sozinha, feche-a e toque em Atualizar.' };
   return sincronizarConta(loja);
 });
@@ -1193,7 +1321,7 @@ let contasRevisadas = false;
 function revisarContas() {
   if (contasRevisadas) return; contasRevisadas = true;
   setTimeout(async () => {
-    for (const loja of ['steam', 'gog', 'xbox', 'epic']) {
+    for (const loja of ['steam', 'gog', 'xbox', 'epic', ...Object.keys(LER_CONTA)]) {
       const c = dados.config.contas && dados.config.contas[loja];
       if (c && Date.now() - (c.quando || 0) > 12 * 3600e3) await sincronizarConta(loja).catch(() => {});
     }

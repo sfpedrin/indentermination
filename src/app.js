@@ -967,7 +967,7 @@ const VISUAL_CONTAS = {
   gog: { cor: '#7c3aed', s: 'G', nota: 'Traz todos os jogos da conta GOG, até os não instalados.' },
   epic: { cor: '#2b2b2f', s: 'E', nota: 'Traz todos os jogos da conta Epic, até os não instalados e os resgatados de graça.' },
   xbox: { cor: '#2e8b57', s: 'X', nota: 'Traz os jogos que você já jogou na conta Xbox (inclui Game Pass), marcando os instalados neste PC.' },
-  amazon: { cor: '#f08a00', s: 'A', nota: 'Entrar deixa a conta salva para abrir o Prime Gaming. A lista de jogos ainda não é lida.' },
+  amazon: { cor: '#f08a00', s: 'A', nota: 'Traz todos os jogos da conta Amazon, incluindo os resgatados no Prime Gaming.' },
   ea: { cor: '#e5484d', s: 'EA', nota: 'Entrar deixa a conta salva para abrir a sua conta EA. Os jogos instalados já aparecem sozinhos.' },
   ubisoft: { cor: '#2f6fe4', s: 'U', nota: 'Entrar deixa a conta salva para abrir a sua conta Ubisoft. Os jogos instalados já aparecem sozinhos.' }
 };
